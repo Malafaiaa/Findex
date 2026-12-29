@@ -46,6 +46,18 @@ export interface Assinatura {
   diaCobranca: number | null;
 }
 
+/** Dinheiro que entra além do salário e do vale. */
+export interface Renda {
+  id: string;
+  nome: string;
+  valor: number;
+  /** Dia em que cai. Na mensal, é a primeira vez. */
+  data: Dia;
+  mensal: boolean;
+  /** Último mês da mensal. null = sem fim. */
+  ate: Mes | null;
+}
+
 export interface Ajustes {
   saldo: number;
   /** O saldo já inclui tudo o que aconteceu até este dia. */
@@ -82,6 +94,7 @@ export interface Estado {
   faturasPagas: FaturaPaga[];
   categorias: Categoria[];
   totaisBanco: TotalBanco[];
+  rendas: Renda[];
 }
 
 export interface ItemFatura {

@@ -29,7 +29,7 @@ export class Comecar {
 
   protected doZero = () =>
     this.usar({
-      compras: [], assinaturas: [], faturasPagas: [], categorias: [], totaisBanco: [],
+      compras: [], assinaturas: [], faturasPagas: [], categorias: [], totaisBanco: [], rendas: [],
       cartoes: [{ id: crypto.randomUUID(), nome: 'Meu cartão', limite: 0, diaFechamento: 25, diaVencimento: 5, cor: '#a855f7' }],
       ajustes: { saldo: 0, dataSaldo: this.store.hoje(), salario: 0, vale: 0, diaVale: 15, meta: 0 },
     }, '/ajustes');

@@ -3,10 +3,10 @@ import { Observable, firstValueFrom } from 'rxjs';
 import { ApiService, EstadoSalvo, mensagemDeErro } from './api.service';
 import { aPagar, centavos, limiteUsado, menorSaldo, projetar, proximaFatura, valorPago } from './calculos';
 import { paraDia } from './datas';
-import { Ajustes, Assinatura, CATEGORIAS, Cartao, Categoria, Compra, Estado, ICONES_CATEGORIA, Mes, TotalBanco, VISUAL_CATEGORIA } from './modelos';
+import { Ajustes, Assinatura, CATEGORIAS, Cartao, Categoria, Compra, Estado, ICONES_CATEGORIA, Mes, Renda, TotalBanco, VISUAL_CATEGORIA } from './modelos';
 
 const VAZIO: Estado = {
-  cartoes: [], compras: [], assinaturas: [], faturasPagas: [], categorias: [], totaisBanco: [],
+  cartoes: [], compras: [], assinaturas: [], faturasPagas: [], categorias: [], totaisBanco: [], rendas: [],
   ajustes: { saldo: 0, dataSaldo: paraDia(new Date()), salario: 0, vale: 0, diaVale: 15, meta: 0 },
 };
 
@@ -45,6 +45,7 @@ export class FinancasStore {
   readonly cartoes = computed(() => this.estado().cartoes);
   readonly compras = computed(() => this.estado().compras);
   readonly assinaturas = computed(() => this.estado().assinaturas);
+  readonly rendas = computed(() => this.estado().rendas);
   readonly ajustes = computed(() => this.estado().ajustes);
 
   readonly minhasCategorias = computed(() => this.estado().categorias);
@@ -143,6 +144,18 @@ export class FinancasStore {
     this.estado.update((e) => ({ ...e, assinaturas: e.assinaturas.filter((x) => x.id !== a.id) }));
     const ok = await this.enviar(this.api.removerAssinatura(a.id));
     if (ok) this.avisar(`"${a.nome}" foi excluída.`, () => this.salvarAssinatura(a));
+  }
+
+  salvarRenda(r: Renda): Promise<boolean> {
+    this.aviso.set(null);
+    this.estado.update((e) => ({ ...e, rendas: trocar(e.rendas, r) }));
+    return this.enviar(this.api.salvarRenda(r));
+  }
+
+  async removerRenda(r: Renda): Promise<void> {
+    this.estado.update((e) => ({ ...e, rendas: e.rendas.filter((x) => x.id !== r.id) }));
+    const ok = await this.enviar(this.api.removerRenda(r.id));
+    if (ok) this.avisar(`"${r.nome}" foi excluída.`, () => this.salvarRenda(r));
   }
 
   salvarAjustes(ajustes: Ajustes, cartoes: Cartao[]): Promise<boolean> {

@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { aPagar, faturaDaCompra, gastosPorCategoria, itensFatura, limiteUsado, menorSaldo, projetar, simular, valorFatura } from './calculos';
+import { aPagar, faturaDaCompra, gastosPorCategoria, itensFatura, limiteUsado, menorSaldo, projetar, rendaTotal, simular, valorFatura } from './calculos';
 import { DADOS_EXEMPLO as D } from './dados-exemplo';
 import { adiantarFimDeSemana, diaNoMes } from './datas';
-import { Compra, Estado } from './modelos';
+import { Compra, Estado, Renda } from './modelos';
 
 const cartao = (id: string) => D.cartoes.find((c) => c.id === id)!;
 const picpay = { ...cartao('azul'), diaFechamento: 29 };
@@ -53,6 +53,30 @@ describe('faturas e saldo', () => {
   it('as categorias somam o total das faturas', () => {
     const soma = gastosPorCategoria(D, '2027-01').reduce((s, c) => s + c.valor, 0);
     expect(+soma.toFixed(2)).toBe(1000.65);
+  });
+});
+
+describe('rendas', () => {
+  const renda = (r: Partial<Renda>): Renda => ({ id: 'r', nome: 'Freela', valor: 100, data: '2027-01-10', mensal: false, ate: null, ...r });
+  const dias = (r: Renda, e: Estado = D) => projetar({ ...e, rendas: [r] }).filter((x) => x.descricao === 'Freela').map((x) => x.data);
+  it('avulsa entra uma vez e soma no saldo', () => {
+    expect(dias(renda({}))).toEqual(['2027-01-10']);
+    expect(projetar({ ...D, rendas: [renda({})] }).at(-1)!.saldo).toBe(projetar(D).at(-1)!.saldo + 100);
+  });
+  it('mensal respeita o último mês e o fim de fevereiro', () => {
+    expect(dias(renda({ data: '2027-01-31', mensal: true, ate: '2027-03' }))).toEqual(['2027-01-31', '2027-02-28', '2027-03-31']);
+    expect(dias(renda({ mensal: true })).length).toBe(12);
+  });
+  it('mensal que começou antes do saldo só conta daqui para frente', () => {
+    expect(dias(renda({ data: '2026-05-10', mensal: true, ate: '2027-01' }))).toEqual(['2027-01-10']);
+  });
+  it('o que caiu até o dia do saldo já está nele', () => {
+    expect(dias(renda({ data: '2026-12-31' }))).toEqual([]);
+  });
+  it('soma a renda do mês', () => {
+    const e = { ...D, rendas: [renda({}), renda({ id: 'm', mensal: true, valor: 50 })] };
+    expect(rendaTotal(e, '2027-01')).toBe(3150);
+    expect(rendaTotal(e, '2027-02')).toBe(3050);
   });
 });
 

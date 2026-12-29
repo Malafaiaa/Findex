@@ -1,6 +1,6 @@
 import type { Banco, Conexao } from './banco/banco.ts';
 import { ErroHttp } from './erros.ts';
-import type { Ajustes, Assinatura, Cartao, Categoria, Compra, Estado, EstadoSalvo, TotalBanco } from './esquemas.ts';
+import type { Ajustes, Assinatura, Cartao, Categoria, Compra, Estado, EstadoSalvo, Renda, TotalBanco } from './esquemas.ts';
 
 const centavos = (n: number) => Math.round(n * 100) / 100;
 
@@ -19,6 +19,8 @@ export async function lerEstado(c: Conexao, uid: string): Promise<EstadoSalvo> {
   const totais = await c.query(
     `select cartao_id, mes, valor, to_char(informado_em, 'YYYY-MM-DD') as dia
        from totais_banco where usuario_id = $1 order by mes, cartao_id`, [uid]);
+  const rendas = await c.query(
+    `select id, nome, valor, to_char(data, 'YYYY-MM-DD') as dia, mensal, ate from rendas where usuario_id = $1 order by ordem desc`, [uid]);
   return {
     ajustes: a ? {
       saldo: Number(a['saldo']), dataSaldo: a['data_saldo'], salario: Number(a['salario']),
@@ -41,6 +43,9 @@ export async function lerEstado(c: Conexao, uid: string): Promise<EstadoSalvo> {
     })),
     categorias: categorias as Categoria[],
     totaisBanco: totais.map((x) => ({ cartaoId: x['cartao_id'], mes: x['mes'], valor: Number(x['valor']), dia: x['dia'] })),
+    rendas: rendas.map((x) => ({
+      id: x['id'], nome: x['nome'], valor: Number(x['valor']), data: x['dia'], mensal: x['mensal'], ate: x['ate'],
+    })),
   };
 }
 
@@ -89,6 +94,14 @@ export async function salvarAssinatura(c: Conexao, uid: string, x: Assinatura): 
     [uid, x.id, x.nome, x.cartaoId, x.valor, x.diaCobranca]);
 }
 
+export async function salvarRenda(c: Conexao, uid: string, x: Renda): Promise<void> {
+  await c.query(
+    `insert into rendas (usuario_id, id, nome, valor, data, mensal, ate) values ($1, $2, $3, $4, $5, $6, $7)
+     on conflict (usuario_id, id) do update set
+       nome = excluded.nome, valor = excluded.valor, data = excluded.data, mensal = excluded.mensal, ate = excluded.ate`,
+    [uid, x.id, x.nome, x.valor, x.data, x.mensal, x.ate]);
+}
+
 async function gravarAjustes(c: Conexao, uid: string, a: Ajustes): Promise<void> {
   await c.query(
     `insert into ajustes (usuario_id, saldo, data_saldo, salario, vale, dia_vale, meta) values ($1, $2, $3, $4, $5, $6, $7)
@@ -133,6 +146,8 @@ export async function substituirTudo(b: Banco, uid: string, e: Estado): Promise<
     // Apagar os cartões leva junto compras, assinaturas, pagamentos e totais do banco (on delete cascade).
     await c.query('delete from cartoes where usuario_id = $1', [uid]);
     await c.query('delete from categorias where usuario_id = $1', [uid]);
+    await c.query('delete from rendas where usuario_id = $1', [uid]);
+    for (const x of e.rendas.toReversed()) await salvarRenda(c, uid, x);
     for (const x of e.categorias) await salvarCategoria(c, uid, x);
     for (const [i, x] of e.cartoes.entries()) await gravarCartao(c, uid, x, i);
     // De trás para frente, porque a lista mostra o mais novo primeiro.

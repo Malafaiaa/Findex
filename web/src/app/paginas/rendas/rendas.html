@@ -1,0 +1,70 @@
+<div class="titulo-pagina">
+  <div>
+  <h1><span class="degrade">{{ total() | currency }}</span><br />de renda em {{ mes() | mes }}</h1>
+  <p class="sub">Salário, vale e tudo o mais que entra. A previsão do saldo já conta com isso.</p>
+  </div>
+</div>
+
+<div class="duas">
+  <form class="painel" [formGroup]="form" (ngSubmit)="salvar()">
+    <h2>{{ editando() ? 'Editar renda' : 'Nova renda' }}</h2>
+    <label>De onde vem
+      <input id="nome" formControlName="nome" autocomplete="off" placeholder="Freela, venda, presente..." />
+      @if (form.controls.nome.touched && form.controls.nome.invalid) { <small class="ruim">Escreva de onde vem o dinheiro.</small> }
+    </label>
+    <div class="campos">
+      <label>Valor
+        <input type="number" inputmode="decimal" step="0.01" min="0.01" placeholder="0,00" formControlName="valor" />
+        @if (form.controls.valor.touched && form.controls.valor.invalid) { <small class="ruim">Informe um valor maior que zero.</small> }
+      </label>
+      <label>{{ form.controls.mensal.value ? 'Primeira vez' : 'Dia que cai' }}
+        <input type="date" formControlName="data" />
+        @if (form.controls.data.touched && form.controls.data.invalid) { <small class="ruim">Informe o dia.</small> }
+      </label>
+    </div>
+    <label class="marcar"><input type="checkbox" formControlName="mensal" /> <span>Entra todo mês</span></label>
+    @if (form.controls.mensal.value) {
+      <label>Último mês
+        <input type="month" formControlName="ate" />
+        @if (form.hasError('fim')) { <small class="ruim">Não pode ser antes da primeira vez.</small> } @else { <small>Opcional. Vazio = sem fim.</small> }
+      </label>
+    } @else if (noSaldo(form.controls.data.value)) {
+      <p class="dica">Seu saldo é do dia {{ store.ajustes().dataSaldo | date: 'dd/MM' }} e já inclui o que caiu até lá. Se esse dinheiro ainda não está nele, atualize o saldo em <a routerLink="/ajustes">Ajustes</a>.</p>
+    }
+    <div class="acoes">
+      <button class="botao">{{ editando() ? 'Salvar alterações' : 'Adicionar renda' }}</button>
+      @if (editando()) { <button type="button" class="botao leve" (click)="limpar()">Cancelar</button> }
+    </div>
+  </form>
+
+  <section class="painel">
+    <ul class="lista">
+      @for (r of store.rendas(); track r.id) {
+        <li>
+          <span class="selo" style="--c: var(--bom)"><svg lucideIcon="arrow-down-left" aria-hidden="true"></svg></span>
+          <div class="cresce">
+            <strong>{{ r.nome }}</strong>
+            <div class="dica">
+              @if (r.mensal) { {{ quando(r) }} } @else { {{ r.data | date: 'dd/MM/yy' }}{{ noSaldo(r.data) ? ', já no saldo' : '' }} }
+            </div>
+          </div>
+          <span class="valor bom">+ {{ r.valor | currency }}</span>
+          <button type="button" class="icone" [attr.aria-label]="'Editar ' + r.nome" (click)="editar(r)"><svg lucideIcon="pencil" aria-hidden="true"></svg></button>
+          <button type="button" class="icone" [attr.aria-label]="'Excluir ' + r.nome" (click)="excluir(r)"><svg lucideIcon="trash" aria-hidden="true"></svg></button>
+        </li>
+      } @empty {
+        <li class="vazio">Nenhuma renda extra. Adicione a primeira pelo formulário.</li>
+      }
+      @for (f of [{ nome: 'Salário', valor: store.ajustes().salario }, { nome: 'Vale', valor: store.ajustes().vale }]; track f.nome) {
+        @if (f.valor) {
+          <li>
+            <span class="selo"><svg lucideIcon="banknote" aria-hidden="true"></svg></span>
+            <div class="cresce"><strong>{{ f.nome }}</strong><div class="dica">Todo mês</div></div>
+            <span class="valor bom">+ {{ f.valor | currency }}</span>
+            <a class="icone" routerLink="/ajustes" [attr.aria-label]="'Mudar ' + f.nome + ' em Ajustes'"><svg lucideIcon="settings" aria-hidden="true"></svg></a>
+          </li>
+        }
+      }
+    </ul>
+  </section>
+</div>

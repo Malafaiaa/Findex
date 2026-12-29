@@ -20,6 +20,7 @@ export class App {
     { rota: '/', nome: 'Dashboard', curto: 'Início', icone: 'layout-dashboard', exata: true },
     { rota: '/faturas', nome: 'Faturas', curto: 'Faturas', icone: 'receipt-text', exata: false },
     { rota: '/compras', nome: 'Compras', curto: 'Compras', icone: 'shopping-bag', exata: false },
+    { rota: '/rendas', nome: 'Rendas', curto: 'Rendas', icone: 'banknote', exata: false },
     { rota: '/posso-comprar', nome: 'Posso comprar?', curto: 'Simular', icone: 'calculator', exata: false },
     { rota: '/assinaturas', nome: 'Assinaturas', curto: 'Mensais', icone: 'repeat', exata: false },
   ];

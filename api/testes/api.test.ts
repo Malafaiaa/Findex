@@ -22,6 +22,10 @@ const estado = {
   faturasPagas: [],
   categorias: [{ id: 'k1', nome: 'Pets', icone: 'paw-print', cor: '#22c55e' }],
   totaisBanco: [{ cartaoId: 'roxo', mes: '2027-01', valor: 120.3, dia: '2026-12-28' }],
+  rendas: [
+    { id: 'r1', nome: 'Freela', valor: 350.5, data: '2027-01-10', mensal: false, ate: null },
+    { id: 'r2', nome: 'Aluguel', valor: 500, data: '2027-01-31', mensal: true, ate: '2027-06' },
+  ],
 };
 
 const pedir = (cookie: string, method: 'GET' | 'PUT' | 'POST' | 'DELETE', url: string, payload?: object) =>
@@ -111,7 +115,7 @@ describe('conta', () => {
 
 describe('finanças', () => {
   it('exige login em todas as rotas', async () => {
-    for (const [m, u] of [['GET', '/dados'], ['PUT', '/dados'], ['PUT', '/ajustes'], ['DELETE', '/compras/c1'], ['PUT', '/faturas/roxo/2027-01/pagamento']] as const) {
+    for (const [m, u] of [['GET', '/dados'], ['PUT', '/dados'], ['PUT', '/ajustes'], ['DELETE', '/compras/c1'], ['PUT', '/rendas/r1'], ['PUT', '/faturas/roxo/2027-01/pagamento']] as const) {
       assert.equal((await pedir('', m, u, m === 'PUT' ? {} : undefined)).statusCode, 401, u);
     }
   });
@@ -174,9 +178,22 @@ describe('finanças', () => {
     assert.equal((await pedir(ana, 'GET', '/dados')).json().totaisBanco.length, 2);
     assert.deepEqual((await pedir(ana, 'DELETE', url)).json(), estado);
   });
-  it('carrega backup antigo, sem os totais do banco', async () => {
-    const { totaisBanco: _, ...antigo } = estado;
-    assert.deepEqual((await pedir(ana, 'PUT', '/dados', antigo)).json().totaisBanco, []);
+  it('rendas: cria, altera, apaga e recusa valor errado, só na conta certa', async () => {
+    const r1 = estado.rendas[0]!;
+    const nova = { ...r1, id: 'r3', nome: 'Venda' };
+    assert.deepEqual((await pedir(ana, 'PUT', '/rendas/r3', nova)).json().rendas, [nova, ...estado.rendas]);
+    assert.equal((await pedir(ana, 'PUT', '/rendas/r3', { ...nova, valor: 99.9 })).json().rendas[0].valor, 99.9);
+    for (const x of [{ valor: 0 }, { data: '10/01/2027' }, { mensal: true, ate: '2026-12' }, { nome: ' ' }]) {
+      assert.equal((await pedir(ana, 'PUT', '/rendas/r3', { ...nova, ...x })).statusCode, 400, JSON.stringify(x));
+    }
+    assert.deepEqual((await pedir(bia, 'DELETE', '/rendas/r3')).json().rendas, []);
+    assert.equal((await pedir(ana, 'GET', '/dados')).json().rendas.length, 3);
+    assert.deepEqual((await pedir(ana, 'DELETE', '/rendas/r3')).json(), estado);
+  });
+  it('carrega backup antigo, sem os totais do banco nem as rendas', async () => {
+    const { totaisBanco: _, rendas: _r, ...antigo } = estado;
+    const salvo = (await pedir(ana, 'PUT', '/dados', antigo)).json();
+    assert.deepEqual([salvo.totaisBanco, salvo.rendas], [[], []]);
     assert.deepEqual((await pedir(ana, 'PUT', '/dados', estado)).json(), estado);
   });
   it('só remove cartão sem uso', async () => {

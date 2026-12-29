@@ -1,5 +1,6 @@
 import { Component, inject, signal } from '@angular/core';
 import { NonNullableFormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
+import { RouterLink } from '@angular/router';
 import { LucideDynamicIcon } from '@lucide/angular';
 import { mensagemDeErro } from '../../core/api.service';
 import { lerBackup } from '../../core/dados-locais';
@@ -10,7 +11,7 @@ import { FormCategoria } from '../../compartilhado/form-categoria';
 
 @Component({
   selector: 'app-ajustes',
-  imports: [ReactiveFormsModule, LucideDynamicIcon, FormCategoria],
+  imports: [ReactiveFormsModule, RouterLink, LucideDynamicIcon, FormCategoria],
   templateUrl: './ajustes.html',
   styleUrl: './ajustes.css',
 })

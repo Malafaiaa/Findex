@@ -1,5 +1,5 @@
 import { adiantarFimDeSemana, diaNoMes, mesDe, mesesEntre, somarMeses, ultimoDia } from './datas';
-import { Cartao, Compra, Dia, Estado, Evento, ItemFatura, Mes } from './modelos';
+import { Cartao, Compra, Dia, Estado, Evento, ItemFatura, Mes, Renda } from './modelos';
 
 /** Evita sobras como 0.30000000000000004. */
 export const centavos = (n: number) => Math.round(n * 100) / 100;
@@ -90,6 +90,20 @@ export function limiteUsado(e: Estado, cartao: Cartao, hoje: Dia): number {
   return Math.max(0, centavos(parcelas + assinaturas - pagas));
 }
 
+/** Dia em que a renda cai no mês, ou null se não cai. */
+export function rendaNoMes(r: Renda, mes: Mes): Dia | null {
+  const primeiro = mesDe(r.data);
+  if (!r.mensal) return mes === primeiro ? r.data : null;
+  if (mes < primeiro || (r.ate && mes > r.ate)) return null;
+  return diaNoMes(mes, Number(r.data.slice(8)));
+}
+
+/** Salário, vale e as outras rendas que caem no mês. */
+export function rendaTotal(e: Estado, mes: Mes): number {
+  const outras = e.rendas.filter((r) => rendaNoMes(r, mes)).reduce((s, r) => s + r.valor, 0);
+  return centavos(e.ajustes.salario + e.ajustes.vale + outras);
+}
+
 /** Tudo o que entra e sai da conta depois da data do saldo, com o saldo de cada momento. */
 export function projetar(e: Estado, meses = 12): Evento[] {
   const { ajustes } = e;
@@ -102,6 +116,10 @@ export function projetar(e: Estado, meses = 12): Evento[] {
       { data: adiantarFimDeSemana(diaNoMes(mes, ajustes.diaVale)), descricao: 'Vale', valor: ajustes.vale },
       { data: adiantarFimDeSemana(diaNoMes(mes, 31)), descricao: 'Salário', valor: ajustes.salario },
     );
+    for (const r of e.rendas) {
+      const data = rendaNoMes(r, mes);
+      if (data) lista.push({ data, descricao: r.nome, valor: r.valor });
+    }
     for (const c of e.cartoes) {
       lista.push({
         data: diaNoMes(mes, c.diaVencimento),

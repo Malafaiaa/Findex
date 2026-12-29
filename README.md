@@ -1,6 +1,6 @@
 # FinDex
 
-Previsão do saldo da conta com cartões, parcelas, assinaturas, salário e vale.
+Previsão do saldo da conta com cartões, parcelas, assinaturas, salário, vale e outras rendas.
 Angular 22 no site, Node.js com Fastify na API e Postgres (Neon) no banco.
 
 ## Rodar no computador
@@ -97,7 +97,7 @@ Para colocar um tema fixo no código, copie um bloco em `web/src/app/temas/lista
 npm test
 ```
 
-São 34 testes da API (login próprio e pelo Neon, isolamento entre pessoas, pagamentos, backup, Open Finance) e 74 do site (contas, importação, OFX, Open Finance e contraste dos temas).
+São 35 testes da API (login próprio e pelo Neon, isolamento entre pessoas, pagamentos, backup, Open Finance) e 79 do site (contas, importação, OFX, Open Finance e contraste dos temas).
 
 ## Colocar online
 
@@ -156,7 +156,7 @@ web/src/app/
 | POST | `/api/conta/cadastro`, `/entrar`, `/sair`, `/excluir` | Conta e sessão |
 | GET | `/api/conta/eu` | Quem está logado |
 | GET, PUT | `/api/dados` | Lê tudo ou carrega um backup |
-| PUT, DELETE | `/api/compras/:id`, `/api/assinaturas/:id` | Salva ou exclui |
+| PUT, DELETE | `/api/compras/:id`, `/api/assinaturas/:id`, `/api/rendas/:id` | Salva ou exclui |
 | PUT | `/api/ajustes` | Saldo, renda, meta e cartões |
 | PUT, DELETE | `/api/faturas/:cartaoId/:mes/pagamento` | Marca ou desmarca como paga |
 | PUT, DELETE | `/api/faturas/:cartaoId/:mes/total-banco` | Guarda ou apaga o total do app do banco |

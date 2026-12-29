@@ -16,6 +16,7 @@ export const routes: Routes = [
       { path: 'compras', title: 'Compras | FinDex', loadComponent: () => import('./paginas/compras/compras').then((m) => m.Compras) },
       { path: 'posso-comprar', title: 'Posso comprar? | FinDex', loadComponent: () => import('./paginas/simulador/simulador').then((m) => m.Simulador) },
       { path: 'assinaturas', title: 'Assinaturas | FinDex', loadComponent: () => import('./paginas/assinaturas/assinaturas').then((m) => m.Assinaturas) },
+      { path: 'rendas', title: 'Rendas | FinDex', loadComponent: () => import('./paginas/rendas/rendas').then((m) => m.Rendas) },
       { path: 'temas', title: 'Temas | FinDex', loadComponent: () => import('./paginas/temas/temas').then((m) => m.Temas) },
       { path: 'ajustes', title: 'Ajustes | FinDex', loadComponent: () => import('./paginas/ajustes/ajustes').then((m) => m.AjustesPagina) },
     ],
