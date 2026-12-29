@@ -29,8 +29,8 @@
       <li>
         <span class="selo" [style.--c]="v.cor"><svg [lucideIcon]="v.icone" aria-hidden="true"></svg></span>
         <div class="cresce">
-          <strong>{{ c.descricao }}</strong> @if (c.prevista) { <span class="tag">prevista</span> }
-          <div class="dica"><i class="ponto" [style.background]="c.cor"></i>{{ store.nomeCartao(c.cartaoId) }}, {{ c.primeiraFatura | mes }}@if (c.dataCompra) {, comprada em {{ c.dataCompra | date: 'dd/MM/yyyy' }} }</div>
+          <strong>{{ c.descricao }}</strong> @if (c.prevista) { <span class="tag">prevista</span> } @if (c.estorno) { <span class="tag">estorno</span> }
+          <div class="dica"><i class="ponto" [style.background]="c.cor"></i>{{ store.nomeCartao(c.cartaoId) }}, {{ c.primeiraFatura | mes }}@if (c.dataCompra) {, comprada em {{ c.dataCompra | date: 'dd/MM/yyyy' }}}@if (c.pessoa) {, {{ c.pessoa }} paga }</div>
           @if (c.parcelas > 1 && !c.prevista) {
             <div class="progresso">
               <div class="barra" [style.--c]="c.cor"><i [style.width.%]="c.percentual"></i></div>
@@ -39,7 +39,7 @@
           }
           @if (c.prevista) { <button type="button" class="comprei" (click)="jaComprei(c.original)"><svg lucideIcon="check" aria-hidden="true"></svg> Já comprei</button> }
         </div>
-        <span class="valor">{{ c.valorParcela | currency }}@if (c.parcelas > 1) { <br /><small>{{ c.parcelas }}x, total {{ c.valorParcela * c.parcelas | currency }}</small> }</span>
+        <span class="valor">{{ c.estorno ? '− ' : '' }}{{ c.valorParcela | currency }}@if (c.parcelas > 1) { <br /><small>{{ c.parcelas }}x, total {{ c.total | currency }}</small> }</span>
         <span class="botoes">
           <button type="button" class="icone" [attr.aria-label]="'Editar ' + c.descricao" (click)="formulario.abrir(c.original)"><svg lucideIcon="pencil" aria-hidden="true"></svg></button>
           <button type="button" class="icone" [attr.aria-label]="'Excluir ' + c.descricao" (click)="store.removerCompra(c.original)"><svg lucideIcon="trash" aria-hidden="true"></svg></button>

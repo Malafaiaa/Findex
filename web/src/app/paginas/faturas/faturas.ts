@@ -67,7 +67,7 @@ export class Faturas {
   protected readonly conferencia = computed(() => {
     const cartao = this.cartao();
     const t = this.store.dados().totaisBanco.find((x) => x.cartaoId === cartao?.id && x.mes === this.mes());
-    return cartao && t ? { ...conferirFatura(this.store.dados(), cartao.id, t.mes, t.valor), total: t } : null;
+    return cartao && t ? { ...conferirFatura(this.store.dados(), cartao.id, t.mes, t.valor, t.dia), total: t } : null;
   });
   /** true = mostra o campo mesmo já tendo um total. Fecha ao trocar de fatura. */
   protected readonly editandoTotal = linkedSignal({ source: () => `${this.cartao()?.id} ${this.mes()}`, computation: () => false });
@@ -79,6 +79,19 @@ export class Faturas {
     this.erroTotal.set(!(valor >= 0));
     if (!cartao || !(valor >= 0)) return;
     if (await this.store.salvarTotalBanco({ cartaoId: cartao.id, mes: this.mes(), valor, dia: this.store.hoje() })) this.editandoTotal.set(false);
+  }
+
+  /** Assinaturas marcadas como não cobradas nesta fatura. */
+  protected readonly puladas = computed(() => {
+    const ids = this.escolhidos().map((f) => f.cartao.id);
+    return this.store.assinaturas().filter((a) => ids.includes(a.cartaoId) && a.pulos?.includes(this.mes()));
+  });
+
+  protected pular(id: string, sim: boolean): void {
+    const a = this.store.assinaturas().find((x) => x.id === id);
+    if (!a) return;
+    const outros = (a.pulos ?? []).filter((m) => m !== this.mes());
+    void this.store.salvarAssinatura({ ...a, pulos: sim ? [...outros, this.mes()] : outros });
   }
 
   private faturasDe(mes: Mes) {

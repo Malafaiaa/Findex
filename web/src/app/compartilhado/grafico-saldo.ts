@@ -33,7 +33,7 @@ export class GraficoSaldo {
     const t0 = paraData(this.inicio()).getTime();
     const t1 = paraData(this.fim()).getTime();
     const saldos = [this.saldoInicial(), this.meta(), ...this.eventos().map((e) => e.saldo)];
-    const topo = Math.max(...saldos) * 1.05;
+    const topo = Math.max(...saldos) * 1.05 || 1; // Conta nova: tudo zero.
     const piso = Math.min(0, ...saldos);
     const w = this.largura() - M.esq - M.dir;
     const h = ALTURA - M.topo - M.base;

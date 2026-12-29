@@ -1,3 +1,5 @@
+.link { min-height: 32px; padding: 0; border: 0; background: none; color: var(--link); font-size: .87rem; font-weight: 550; text-align: left; }
+.pulada { color: var(--texto-2); font-size: .92rem; }
 .titulo-pagina .acoes { display: flex; }
 .cartoes { display: grid; grid-template-columns: repeat(auto-fit, minmax(215px, 1fr)); gap: 16px; margin-bottom: 20px; }
 .cartao { display: grid; gap: 12px; padding: 20px; border-radius: 20px; border: 1px solid var(--linha-forte); color: var(--texto); text-decoration: none; background: linear-gradient(140deg, color-mix(in srgb, var(--c) 34%, var(--painel)), color-mix(in srgb, var(--c) 7%, var(--painel)) 75%); transition: border-color .15s; }

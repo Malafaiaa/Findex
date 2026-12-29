@@ -67,6 +67,18 @@ O app só consulta: não paga nem altera nada no banco. Em fatura aberta, o banc
 
 No Dashboard, em **Planejar uma viagem**. Compras do cartão com data dentro da viagem entram sozinhas. Vale-refeição, Pix e dinheiro são lançados na própria tela. A conta por dia fica em `web/src/app/core/viagem.ts`.
 
+## Orçamento, quem me deve e lembretes
+
+- **Orçamento:** teto por categoria, comparado com as faturas do mês. O Dashboard avisa a partir de 80%.
+- **Quem me deve:** ao lançar a compra, abra **Mais opções** e diga quem vai pagar. O que a pessoa devolve entra na previsão se for depois do dia do saldo.
+- **Lembretes:** em Ajustes, **Adicionar ao calendário** baixa `/api/lembretes.ics`, com um evento mensal por cartão e aviso às 9h da véspera. Não leva valores.
+- **Estorno e 1ª parcela diferente:** também em **Mais opções** da compra.
+- **Assinatura:** tem primeira e última fatura. Se não veio em um mês, marque na própria fatura.
+
+## Importar por texto ou PDF
+
+Em **Importar**, cole o texto da fatura ou escolha o PDF. O PDF é lido no aparelho, inclusive com senha: nada é enviado. Depois a revisão é a mesma do OFX. O leitor fica em `web/src/app/core/texto-fatura.ts`. Se a fatura do seu banco sair errada, copie um trecho para `texto-fatura.spec.ts` e ajuste.
+
 ## Importar compras por JSON
 
 O mesmo botão **Importar** lê um arquivo como este. Antes de salvar, o app mostra o que entra, o que sai e como ficam as faturas.
@@ -101,7 +113,7 @@ Para colocar um tema fixo no código, copie um bloco em `web/src/app/temas/lista
 npm test
 ```
 
-São 36 testes da API (login próprio e pelo Neon, isolamento entre pessoas, pagamentos, backup, Open Finance) e 85 do site (contas, importação, OFX, Open Finance e contraste dos temas).
+São 43 testes da API (login próprio e pelo Neon, isolamento entre pessoas, pagamentos, backup, Open Finance) e 110 do site (contas, importação, OFX, Open Finance e contraste dos temas).
 
 ## Colocar online
 
@@ -160,7 +172,7 @@ web/src/app/
 | POST | `/api/conta/cadastro`, `/entrar`, `/sair`, `/excluir` | Conta e sessão |
 | GET | `/api/conta/eu` | Quem está logado |
 | GET, PUT | `/api/dados` | Lê tudo ou carrega um backup |
-| PUT, DELETE | `/api/compras/:id`, `/api/assinaturas/:id`, `/api/rendas/:id`, `/api/viagens/:id` | Salva ou exclui |
+| PUT, DELETE | `/api/compras/:id`, `/api/assinaturas/:id`, `/api/rendas/:id`, `/api/viagens/:id`, `/api/recebimentos/:id` | Salva ou exclui |
 | PUT | `/api/ajustes` | Saldo, renda, meta e cartões |
 | PUT, DELETE | `/api/faturas/:cartaoId/:mes/pagamento` | Marca ou desmarca como paga |
 | PUT, DELETE | `/api/faturas/:cartaoId/:mes/total-banco` | Guarda ou apaga o total do app do banco |

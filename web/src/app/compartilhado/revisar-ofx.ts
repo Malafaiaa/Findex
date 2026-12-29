@@ -8,6 +8,7 @@ import { somarMeses } from '../core/datas';
 import { FinancasStore, MudancasDaFatura } from '../core/financas.store';
 import { Cartao, Estado, Mes } from '../core/modelos';
 import { FaturaOfx, cartaoDoOfx, lerOfx, revisar } from '../core/ofx';
+import { lerTextoDeFatura } from '../core/texto-fatura';
 import { MesPipe } from './mes.pipe';
 
 /** Compara a fatura do banco (arquivo .ofx ou Open Finance) com o app. Nada muda até confirmar. */
@@ -22,6 +23,9 @@ export class RevisarOfx {
   private readonly janela = viewChild.required<ElementRef<HTMLDialogElement>>('janela');
 
   private readonly arquivo = signal<FaturaOfx | null>(null);
+  /** Texto colado ou PDF: a pessoa escolhe a fatura. */
+  protected readonly deTexto = signal(false);
+  private readonly mesLido = signal<Mes | null>(null);
   protected readonly banco = signal<CartaoDoBanco | null>(null);
   /** Os dados do momento em que o arquivo abriu: a lista não muda enquanto a pessoa revisa. */
   private readonly base = signal<Estado | null>(null);
@@ -32,14 +36,18 @@ export class RevisarOfx {
   /** No Open Finance dá para escolher a fatura: a próxima a vencer ou a seguinte. */
   protected readonly meses = computed((): Mes[] => {
     const cartao = this.cartao();
-    if (!this.banco() || !cartao) return [];
+    if (!(this.banco() || this.deTexto()) || !cartao) return [];
     const proxima = proximaFatura(cartao, this.store.hoje());
-    return [proxima, somarMeses(proxima, 1)];
+    return this.deTexto() ? [-2, -1, 0, 1].map((n) => somarMeses(proxima, n)) : [proxima, somarMeses(proxima, 1)];
   });
-  protected readonly mes = linkedSignal(() => this.meses()[0] ?? '');
+  protected readonly mes = linkedSignal((): Mes => {
+    const [meses, lido, cartao] = [this.meses(), this.mesLido(), this.cartao()];
+    if (lido && meses.includes(lido)) return lido;
+    return this.deTexto() && cartao ? proximaFatura(cartao, this.store.hoje()) : meses[0] ?? '';
+  });
   protected readonly fatura = computed((): FaturaOfx | null => {
-    const [b, cartao] = [this.banco(), this.cartao()];
-    return b ? (cartao && this.mes() ? faturaDoBanco(b, cartao, this.mes()) : null) : this.arquivo();
+    const [b, cartao, arquivo] = [this.banco(), this.cartao(), this.arquivo()];
+    return b ? (cartao && this.mes() ? faturaDoBanco(b, cartao, this.mes()) : null) : arquivo && this.deTexto() ? { ...arquivo, mes: this.mes() } : arquivo;
   });
 
   protected readonly revisao = computed(() => {
@@ -92,13 +100,26 @@ export class RevisarOfx {
     const f = lerOfx(texto);
     const e = this.store.dados();
     this.banco.set(null);
+    this.deTexto.set(false);
     this.arquivo.set(f);
     this.mostrar(e, cartaoDoOfx(f, e));
+  }
+
+  /** Fatura copiada do app do banco ou tirada de um PDF. */
+  abrirTexto(texto: string): void {
+    const f = lerTextoDeFatura(texto, this.store.hoje());
+    const e = this.store.dados();
+    this.banco.set(null);
+    this.deTexto.set(true);
+    this.mesLido.set(f.mesLido);
+    this.arquivo.set(f);
+    this.mostrar(e, cartaoDoOfx((c) => ({ ...f, mes: f.mesLido ?? proximaFatura(c, this.store.hoje()) }), e));
   }
 
   abrirBanco(b: CartaoDoBanco): void {
     const e = this.store.dados();
     this.arquivo.set(null);
+    this.deTexto.set(false);
     this.banco.set(b);
     this.mostrar(e, cartaoDoApp(b, e, this.store.hoje()));
   }

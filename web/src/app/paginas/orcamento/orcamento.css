@@ -1,0 +1,8 @@
+.mes { justify-content: center; padding: 14px 20px; flex-wrap: nowrap; }
+.mes h2 { min-width: 0; width: 300px; justify-content: center; text-align: center; }
+.lista input { width: 122px; flex: none; text-align: right; }
+.barra { margin-top: 7px; max-width: 420px; }
+.dica.ruim { color: var(--ruim); }
+.dica.perto { color: var(--meta); }
+.nota { margin-top: 12px; }
+@media (max-width: 520px) { .lista input { width: 104px; } }

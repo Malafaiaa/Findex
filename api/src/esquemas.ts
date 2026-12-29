@@ -17,13 +17,18 @@ export const compra = z.object({
   // Backups antigos não têm a data.
   dataCompra: z.iso.date().nullable().default(null),
   primeiraFatura: mes, categoria: texto(40), prevista: z.boolean(), ativa: z.boolean(),
+  valorPrimeira: maiorQueZero.nullable().default(null), estorno: z.boolean().default(false), pessoa: texto(60).nullable().default(null),
 });
 export const categoria = z.object({
   id, nome: texto(40), icone: z.string().regex(/^[a-z0-9-]{1,40}$/), cor: z.string().regex(/^#[0-9a-f]{6}$/i),
 });
 export const assinatura = z.object({
   id, nome: texto(60), cartaoId: id, valor: maiorQueZero, diaCobranca: diaDoMes.nullable(),
-});
+  inicio: mes.nullable().default(null), fim: mes.nullable().default(null), pulos: z.array(mes).max(120).default([]),
+}).refine((a) => !a.inicio || !a.fim || a.fim >= a.inicio, 'o fim não pode ser antes do início');
+/** Zero apaga o orçamento da categoria. */
+export const orcamento = z.object({ categoria: texto(40), valor: positivo });
+export const recebimento = z.object({ id, pessoa: texto(60), valor: maiorQueZero, data: z.iso.date() });
 export const renda = z.object({
   id, nome: texto(60), valor: maiorQueZero, data: z.iso.date(), mensal: z.boolean(), ate: mes.nullable().default(null),
 }).refine((r) => !r.ate || (r.mensal && r.ate >= r.data.slice(0, 7)), 'o último mês não pode ser antes do primeiro');
@@ -51,6 +56,8 @@ export const estado = z.object({
   totaisBanco: z.array(totalBanco).max(1000).default([]),
   rendas: z.array(renda).max(300).default([]),
   viagens: z.array(viagem).max(100).default([]),
+  orcamentos: z.array(orcamento).max(200).default([]),
+  recebimentos: z.array(recebimento).max(2000).default([]),
 });
 /** Entram todas as compras ou nenhuma. `tirar` são ids que saem junto. */
 export const lote = z.object({ compras: z.array(compra).max(500), tirar: z.array(id).max(500).default([]) });
@@ -74,6 +81,8 @@ export type Compra = z.output<typeof compra>;
 export type Categoria = z.output<typeof categoria>;
 export type Assinatura = z.output<typeof assinatura>;
 export type Renda = z.output<typeof renda>;
+export type Orcamento = z.output<typeof orcamento>;
+export type Recebimento = z.output<typeof recebimento>;
 export type Viagem = z.output<typeof viagem>;
 export type Ajustes = z.output<typeof ajustes>;
 export type TotalBanco = z.output<typeof totalBanco>;

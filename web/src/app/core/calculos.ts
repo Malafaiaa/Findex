@@ -1,5 +1,5 @@
-import { adiantarFimDeSemana, diaNoMes, mesDe, mesesEntre, somarMeses, ultimoDia } from './datas';
-import { Cartao, Compra, Dia, Estado, Evento, ItemFatura, Mes, Renda } from './modelos';
+import { adiantarFimDeSemana, diaNoMes, diasAte, mesDe, mesesEntre, somarMeses, ultimoDia } from './datas';
+import { Assinatura, Cartao, Compra, Dia, Estado, Evento, ItemFatura, Mes, Renda } from './modelos';
 
 /** Evita sobras como 0.30000000000000004. */
 export const centavos = (n: number) => Math.round(n * 100) / 100;
@@ -13,9 +13,33 @@ export function faturaDaCompra(cartao: Cartao, data: Dia): Mes {
   return cartao.diaVencimento > cartao.diaFechamento ? mesFechamento : somarMeses(mesFechamento, 1);
 }
 
+const sinal = (c: Compra) => (c.estorno ? -1 : 1);
+
+/** O que entra na fatura do mês. Estorno é negativo. */
 export function parcelaNoMes(c: Compra, mes: Mes): number {
   const n = mesesEntre(c.primeiraFatura, mes);
-  return n >= 0 && n < c.parcelas ? c.valorParcela : 0;
+  if (n < 0 || n >= c.parcelas) return 0;
+  return sinal(c) * (n === 0 ? c.valorPrimeira ?? c.valorParcela : c.valorParcela);
+}
+
+/** Quanto falta das parcelas depois de `pagas`. */
+function restante(c: Compra, pagas: number): number {
+  if (pagas >= c.parcelas) return 0;
+  const primeira = pagas <= 0 ? (c.valorPrimeira ?? c.valorParcela) - c.valorParcela : 0;
+  return centavos(sinal(c) * (primeira + c.valorParcela * (c.parcelas - Math.max(0, pagas))));
+}
+
+/** Todas as parcelas somadas. Estorno é negativo. */
+export const totalCompra = (c: Compra) => restante(c, 0);
+
+/** A assinatura entra nesta fatura? */
+export const assinaturaNoMes = (a: Assinatura, mes: Mes) =>
+  (!a.inicio || mes >= a.inicio) && (!a.fim || mes <= a.fim) && !a.pulos?.includes(mes);
+
+/** Dia em que a assinatura é cobrada para cair na fatura do mês. null = sem o dia cadastrado. */
+export function cobrancaNoMes(a: Assinatura, cartao: Cartao, mes: Mes): Dia | null {
+  if (!a.diaCobranca) return null;
+  return [0, -1, -2].map((n) => diaNoMes(somarMeses(mes, n), a.diaCobranca!)).find((d) => faturaDaCompra(cartao, d) === mes) ?? null;
 }
 
 const conta = (c: Compra) => !c.prevista || c.ativa;
@@ -23,17 +47,17 @@ const conta = (c: Compra) => !c.prevista || c.ativa;
 /** Tudo o que compõe a fatura de um cartão no mês. */
 export function itensFatura(e: Estado, cartaoId: string, mes: Mes): ItemFatura[] {
   const compras = e.compras
-    .filter((c) => c.cartaoId === cartaoId && conta(c) && parcelaNoMes(c, mes) > 0)
+    .filter((c) => c.cartaoId === cartaoId && conta(c) && parcelaNoMes(c, mes) !== 0)
     .map((c) => ({
       id: c.id,
       nome: c.descricao,
-      detalhe: c.parcelas > 1 ? `Parcela ${mesesEntre(c.primeiraFatura, mes) + 1} de ${c.parcelas}` : 'À vista',
+      detalhe: (c.estorno ? 'Estorno, ' : '') + (c.parcelas > 1 ? `Parcela ${mesesEntre(c.primeiraFatura, mes) + 1} de ${c.parcelas}` : c.estorno ? 'volta para a fatura' : 'À vista'),
       categoria: c.categoria,
-      valor: c.valorParcela,
+      valor: parcelaNoMes(c, mes),
       prevista: c.prevista,
     }));
   const assinaturas = e.assinaturas
-    .filter((a) => a.cartaoId === cartaoId)
+    .filter((a) => a.cartaoId === cartaoId && assinaturaNoMes(a, mes))
     .map((a) => ({
       id: a.id, nome: a.nome, detalhe: 'Assinatura', categoria: 'Assinaturas', valor: a.valor, prevista: false,
     }));
@@ -63,7 +87,7 @@ export function gastosPorCategoria(e: Estado, mes: Mes): { nome: string; valor: 
   for (const c of e.cartoes) {
     for (const i of itensFatura(e, c.id, mes)) mapa.set(i.categoria, (mapa.get(i.categoria) ?? 0) + i.valor);
   }
-  return [...mapa].map(([nome, valor]) => ({ nome, valor: centavos(valor) })).sort((a, b) => b.valor - a.valor);
+  return [...mapa].map(([nome, valor]) => ({ nome, valor: centavos(valor) })).filter((c) => c.valor > 0).sort((a, b) => b.valor - a.valor);
 }
 
 /** Primeiro mês cuja fatura ainda não venceu em `hoje`. */
@@ -79,10 +103,10 @@ export function limiteUsado(e: Estado, cartao: Cartao, hoje: Dia): number {
     .filter((c) => c.cartaoId === cartao.id && !c.prevista)
     .reduce((s, c) => {
       const pagas = Math.max(0, mesesEntre(c.primeiraFatura, mes));
-      return s + c.valorParcela * Math.max(0, c.parcelas - pagas);
+      return s + restante(c, pagas);
     }, 0);
   const assinaturas = e.assinaturas
-    .filter((a) => a.cartaoId === cartao.id)
+    .filter((a) => a.cartaoId === cartao.id && assinaturaNoMes(a, mes))
     .reduce((s, a) => s + a.valor, 0);
   const pagas = e.faturasPagas
     .filter((f) => f.cartaoId === cartao.id && f.mes >= mes)
@@ -130,6 +154,8 @@ export function projetar(e: Estado, meses = 12): Evento[] {
     }
   }
 
+  for (const r of e.recebimentos) lista.push({ data: r.data, descricao: `${r.pessoa} pagou`, valor: r.valor });
+
   let saldo = ajustes.saldo;
   return lista
     .filter((x) => x.data > ajustes.dataSaldo && Math.abs(x.valor) > 0)
@@ -138,6 +164,34 @@ export function projetar(e: Estado, meses = 12): Evento[] {
       saldo = centavos(saldo + x.valor);
       return { ...x, saldo };
     });
+}
+
+export interface Vencimento { cartao: Cartao; mes: Mes; dia: Dia; valor: number; dias: number }
+
+/** Faturas para pagar nos próximos dias e as que venceram há pouco sem marcar como paga. */
+export function vencimentosPerto(e: Estado, hoje: Dia, antes = 5, depois = 10): Vencimento[] {
+  return e.cartoes
+    .flatMap((cartao) => [-1, 0, 1].map((n) => {
+      const mes = somarMeses(mesDe(hoje), n);
+      const dia = diaNoMes(mes, cartao.diaVencimento);
+      return { cartao, mes, dia, valor: aPagar(e, cartao.id, mes), dias: diasAte(hoje, dia) };
+    }))
+    // O que venceu até o dia do saldo já saiu dele.
+    .filter((v) => v.valor > 0 && v.dias <= antes && (v.dias >= 0 || (v.dias >= -depois && v.dia > e.ajustes.dataSaldo)))
+    .sort((a, b) => a.dias - b.dias);
+}
+
+export interface UsoDoOrcamento { categoria: string; gasto: number; limite: number; percentual: number }
+
+/** Categorias com orçamento, da mais apertada para a mais folgada. */
+export function usoDosOrcamentos(e: Estado, mes: Mes): UsoDoOrcamento[] {
+  const gastos = new Map(gastosPorCategoria(e, mes).map((g) => [g.nome, g.valor]));
+  return e.orcamentos
+    .map(({ categoria, valor }) => {
+      const gasto = gastos.get(categoria) ?? 0;
+      return { categoria, gasto, limite: valor, percentual: Math.round((gasto / valor) * 100) };
+    })
+    .sort((a, b) => b.percentual - a.percentual);
 }
 
 export function menorSaldo(eventos: Evento[]): Evento | null {
@@ -160,7 +214,7 @@ export function simular(e: Estado, compra: Compra, precoAVista: number, hoje: Di
   const menor = menorSaldo(eventos);
   const cartao = e.cartoes.find((c) => c.id === compra.cartaoId)!;
   const limiteLivre = centavos(cartao.limite - limiteUsado(e, cartao, hoje));
-  const total = centavos(compra.valorParcela * compra.parcelas);
+  const total = totalCompra(compra);
   return {
     total,
     juros: Math.max(0, centavos(total - precoAVista)),

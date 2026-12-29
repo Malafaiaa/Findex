@@ -2,8 +2,13 @@
 .viagem:hover { border-color: var(--acento); }
 .viagem .cresce { flex: 1; min-width: 0; overflow-wrap: anywhere; }
 .viagem small { display: block; color: var(--texto-2); font-size: .9rem; }
-.planejar { margin: -10px 0 18px; }
-.planejar a { display: inline-flex; align-items: center; gap: 8px; min-height: 36px; }
+.viagem small.ruim { color: var(--ruim); }
+.aperto { padding: 0 20px 6px; font-size: .92rem; color: var(--meta); }
+.aperto.ruim { color: var(--ruim); }
+.atalhos { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 12px; margin-top: 20px; }
+.atalhos a { display: flex; align-items: center; gap: 12px; padding: 14px 16px; color: var(--texto); text-decoration: none; }
+.atalhos a:hover { border-color: var(--acento); }
+.atalhos small { display: block; color: var(--texto-2); }
 .indicadores { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 16px; margin-bottom: 20px; }
 .indicadores .painel { display: flex; align-items: center; gap: 14px; padding: 18px; }
 .indicadores small { display: block; color: var(--texto-2); font-size: .87rem; }

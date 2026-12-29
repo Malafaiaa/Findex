@@ -60,6 +60,7 @@ svg[lucideIcon] { width: 1.15em; height: 1.15em; flex: none; }
 button { font: inherit; color: inherit; cursor: pointer; }
 :focus-visible { outline: 2px solid var(--link); outline-offset: 2px; }
 .botao { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 44px; padding: 0 18px; border: 1px solid transparent; border-radius: 12px; background: var(--botao); color: var(--botao-texto); font-weight: 600; transition: background .15s, border-color .15s; }
+a.botao { text-decoration: none; }
 .botao:hover { background: var(--botao-ativo); }
 .botao.leve { background: transparent; border-color: var(--linha-forte); color: var(--texto); }
 .botao.leve:hover { border-color: var(--acento); background: color-mix(in srgb, var(--acento) 10%, transparent); }

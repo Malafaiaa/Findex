@@ -2,9 +2,10 @@ import { CurrencyPipe, DatePipe } from '@angular/common';
 import { Component, computed, inject, linkedSignal, signal } from '@angular/core';
 import { NonNullableFormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { LucideDynamicIcon } from '@lucide/angular';
+import { totalCompra } from '../../core/calculos';
 import { FinancasStore } from '../../core/financas.store';
 import { GastoViagem, Viagem } from '../../core/modelos';
-import { comprasNosDias, contarDias, resumirViagem, totalDaCompra, viagemPrincipal } from '../../core/viagem';
+import { comprasNosDias, contarDias, resumirViagem, viagemPrincipal } from '../../core/viagem';
 import { FormCompra } from '../../compartilhado/form-compra';
 
 interface Linha { id: string; nome: string; detalhe: string; data: string; valor: number; icone: string; cor: string; dentro: boolean; gasto: GastoViagem | null }
@@ -50,7 +51,7 @@ export class ViagemPagina {
     const v = this.viagem();
     if (!v) return [];
     const cartao = comprasNosDias(v, this.store.compras()).map((c): Linha => ({
-      id: c.id, nome: c.descricao, data: c.dataCompra!, valor: totalDaCompra(c), dentro: !v.fora.includes(c.id), gasto: null,
+      id: c.id, nome: c.descricao, data: c.dataCompra!, valor: totalCompra(c), dentro: !v.fora.includes(c.id), gasto: null,
       detalhe: this.store.nomeCartao(c.cartaoId) + (c.parcelas > 1 ? `, ${c.parcelas}x` : ''), ...this.store.visual(c.categoria),
     }));
     const outros = v.gastos.map((g): Linha => ({

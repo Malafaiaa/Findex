@@ -4,6 +4,7 @@ import { LucideDynamicIcon } from '@lucide/angular';
 import { FinancasStore } from '../core/financas.store';
 import { Importacao, lerImportacao } from '../core/importar';
 import { pareceOfx, textoDoArquivo } from '../core/ofx';
+import { PdfComSenha, parecePdf, textoDoPdf } from '../core/pdf';
 import { MesPipe } from './mes.pipe';
 import { RevisarOfx } from './revisar-ofx';
 
@@ -12,7 +13,7 @@ import { RevisarOfx } from './revisar-ofx';
   selector: 'app-importar-compras',
   imports: [CurrencyPipe, DatePipe, LucideDynamicIcon, MesPipe, RevisarOfx],
   template: `
-    <button type="button" class="botao leve" (click)="arquivo.click()"><svg lucideIcon="upload" aria-hidden="true"></svg> Importar</button>
+    <button type="button" class="botao leve" (click)="abrir()"><svg lucideIcon="upload" aria-hidden="true"></svg> Importar</button>
     <input #arquivo type="file" hidden (change)="ler($event)" />
     <dialog #janela aria-labelledby="titulo-importar">
       <div class="topo">
@@ -21,6 +22,21 @@ import { RevisarOfx } from './revisar-ofx';
       </div>
       <div class="corpo">
         @if (erro()) { <p class="ruim" role="alert">{{ erro() }} Nada foi salvo.</p> }
+        @if (pdf()) {
+          <form class="escolher" (submit)="$event.preventDefault(); lerPdf(senha.value)">
+            <label>Senha do PDF <input #senha type="password" autocomplete="off" /><small>Costuma ser parte do seu CPF. Ela é usada só aqui no aparelho.</small></label>
+            <div><button class="botao" [disabled]="lendo()">{{ lendo() ? 'Lendo...' : 'Abrir PDF' }}</button></div>
+          </form>
+        } @else if (!dados()) {
+          <div class="escolher">
+            <button type="button" class="botao leve" [disabled]="lendo()" (click)="arquivo.click()"><svg lucideIcon="upload" aria-hidden="true"></svg> {{ lendo() ? 'Lendo...' : 'Escolher arquivo' }}</button>
+            <p class="dica">Fatura em OFX ou PDF, ou compras em JSON.</p>
+            <label>Ou cole o texto da fatura
+              <textarea #texto rows="7" placeholder="28/12 Padaria 12,50&#10;27/12 Loja X 2/6 104,26"></textarea>
+            </label>
+            <div><button type="button" class="botao" (click)="colar(texto.value)">Conferir texto</button></div>
+          </div>
+        }
         @if (dados(); as d) {
           @if (d.novas.length) { <h3>Entram {{ d.novas.length }}, {{ total() | currency }} em parcelas</h3> }
           @else { <p>Todas as compras do arquivo já estão no app.</p> }
@@ -56,6 +72,8 @@ import { RevisarOfx } from './revisar-ofx';
     ul { list-style: none; margin: 0; padding: 0; }
     li { display: flex; justify-content: space-between; gap: 16px; padding: 9px 0; border-bottom: 1px solid var(--linha); }
     li span { min-width: 0; overflow-wrap: anywhere; }
+    .escolher { display: grid; gap: 14px; padding: 0; }
+    textarea { width: 100%; padding: 11px 13px; font: inherit; font-size: 1rem; color: inherit; background: var(--campo); border: 1px solid var(--campo-borda); border-radius: 12px; resize: vertical; }
     li small { display: block; color: var(--texto-2); }
     li b { white-space: nowrap; font-weight: 600; }
     .acoes { padding: 18px 24px 24px; }
@@ -65,6 +83,9 @@ export class ImportarCompras {
   private readonly store = inject(FinancasStore);
   private readonly janela = viewChild.required<ElementRef<HTMLDialogElement>>('janela');
   private readonly ofx = viewChild.required(RevisarOfx);
+  /** PDF esperando a senha. */
+  protected readonly pdf = signal<ArrayBuffer | null>(null);
+  protected readonly lendo = signal(false);
   protected readonly dados = signal<Importacao | null>(null);
   protected readonly erro = signal('');
   protected readonly salvando = signal(false);
@@ -75,17 +96,50 @@ export class ImportarCompras {
     const campo = evento.target as HTMLInputElement;
     const arquivo = campo.files?.[0];
     if (!arquivo) return;
-    const texto = textoDoArquivo(await arquivo.arrayBuffer());
+    const bytes = await arquivo.arrayBuffer();
     campo.value = '';
+    if (parecePdf(bytes)) {
+      this.pdf.set(bytes);
+      return this.lerPdf('');
+    }
+    this.colar(textoDoArquivo(bytes));
+  }
+
+  protected abrir(): void {
+    this.erro.set('');
+    this.dados.set(null);
+    this.pdf.set(null);
+    this.janela().nativeElement.showModal();
+  }
+
+  protected async lerPdf(senha: string): Promise<void> {
+    const bytes = this.pdf();
+    if (!bytes || this.lendo()) return;
+    this.erro.set('');
+    this.lendo.set(true);
+    try {
+      const texto = await textoDoPdf(bytes, senha);
+      this.pdf.set(null);
+      this.colar(texto);
+    } catch (e) {
+      if (!(e instanceof PdfComSenha)) this.pdf.set(null);
+      this.erro.set((e as Error).message);
+    }
+    this.lendo.set(false);
+  }
+
+  /** Descobre o formato pelo conteúdo e abre a revisão certa. */
+  protected colar(texto: string): void {
     this.erro.set('');
     this.dados.set(null);
     try {
-      if (pareceOfx(texto)) return this.ofx().abrir(texto);
-      this.dados.set(lerImportacao(texto, this.store.dados()));
+      if (/^\s*[[{]/.test(texto)) return this.dados.set(lerImportacao(texto, this.store.dados()));
+      if (pareceOfx(texto)) this.ofx().abrir(texto);
+      else this.ofx().abrirTexto(texto);
+      this.janela().nativeElement.close();
     } catch (e) {
       this.erro.set((e as Error).message);
     }
-    this.janela().nativeElement.showModal();
   }
 
   protected async confirmar(): Promise<void> {

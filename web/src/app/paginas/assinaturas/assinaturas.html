@@ -27,6 +27,11 @@
         <small>Opcional</small>
       </label>
     </div>
+    <div class="campos">
+      <label>Primeira fatura <input type="month" formControlName="inicio" /><small>Vazio = desde sempre</small></label>
+      <label>Última fatura <input type="month" formControlName="fim" />
+        @if (form.hasError('periodo')) { <small class="ruim">Não pode ser antes da primeira.</small> } @else { <small>Preencha ao cancelar</small> }</label>
+    </div>
     <div class="acoes">
       <button class="botao">{{ editando() ? 'Salvar alterações' : 'Adicionar assinatura' }}</button>
       @if (editando()) { <button type="button" class="botao leve" (click)="limpar()">Cancelar</button> }
@@ -40,7 +45,7 @@
           <span class="selo" [style.--c]="cor(a.cartaoId)"><svg lucideIcon="repeat" aria-hidden="true"></svg></span>
           <div class="cresce">
             <strong>{{ a.nome }}</strong>
-            <div class="dica">{{ store.nomeCartao(a.cartaoId) }}{{ a.diaCobranca ? ', todo dia ' + a.diaCobranca : '' }}</div>
+            <div class="dica">{{ store.nomeCartao(a.cartaoId) }}{{ a.diaCobranca ? ', todo dia ' + a.diaCobranca : '' }}{{ periodo(a) }}</div>
           </div>
           <span class="valor">{{ a.valor | currency }}<br /><small>{{ a.valor * 12 | currency }} por ano</small></span>
           <button type="button" class="icone" [attr.aria-label]="'Editar ' + a.nome" (click)="editar(a)"><svg lucideIcon="pencil" aria-hidden="true"></svg></button>

@@ -1,0 +1,6 @@
+.pessoa { margin-bottom: 16px; }
+.resumo { padding: 0 20px 12px; }
+.lista { border-top: 1px solid var(--linha); }
+.lista .valor.bom { color: var(--bom); }
+form, .rodape { padding: 16px 20px 20px; border-top: 1px solid var(--linha); }
+.vazio { display: grid; gap: 10px; }

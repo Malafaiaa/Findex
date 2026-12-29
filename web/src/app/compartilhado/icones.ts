@@ -7,7 +7,7 @@ import {
   LucideSmartphone, LucideTarget, LucideTrash, LucideTrendingDown, LucideUndo2, LucideUpload,
   LucideBaby, LucideBeer, LucideBook, LucideBriefcase, LucideBus, LucideCoffee, LucideDumbbell, LucideFuel, LucideHeart,
   LucideMusic, LucidePawPrint, LucidePizza, LucidePlane, LucideScissors, LucideStar, LucideWrench,
-  LucideUtensils, LucideWallet, LucideX, provideLucideIcons,
+  LucideBell, LucideUsers, LucideUtensils, LucideWallet, LucideX, provideLucideIcons,
 } from '@lucide/angular';
 
 /** Só os ícones listados aqui entram no app. Use com <svg lucideIcon="nome">. */
@@ -21,5 +21,5 @@ export const provideIcones = () =>
     LucideSmartphone, LucideTarget, LucideTrash, LucideTrendingDown, LucideUndo2, LucideUpload,
     LucideBaby, LucideBeer, LucideBook, LucideBriefcase, LucideBus, LucideCoffee, LucideDumbbell, LucideFuel, LucideHeart,
     LucideMusic, LucidePawPrint, LucidePizza, LucidePlane, LucideScissors, LucideStar, LucideWrench,
-    LucideUtensils, LucideWallet, LucideX,
+    LucideBell, LucideUsers, LucideUtensils, LucideWallet, LucideX,
   );

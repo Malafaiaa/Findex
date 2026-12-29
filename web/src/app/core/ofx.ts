@@ -1,4 +1,4 @@
-import { centavos, itensFatura, proximaFatura } from './calculos';
+import { assinaturaNoMes, centavos, itensFatura, proximaFatura } from './calculos';
 import { sugerirCategoria } from './categoria-automatica';
 import { diasEntre, normal, quaseIgual } from './conferir';
 import { mesesEntre, somarMeses } from './datas';
@@ -26,8 +26,8 @@ export interface FaturaOfx {
   /** false = a fatura está aberta e o total é só a soma dos itens recebidos. */
   oficial: boolean;
   itens: ItemOfx[];
-  /** Estornos e descontos: o app não lança valor negativo, então só avisamos. */
-  creditos: { nome: string; valor: number }[];
+  /** Estornos e descontos. */
+  creditos: { nome: string; valor: number; id?: string; data?: Dia }[];
   /** false = os itens não somam o total do arquivo. */
   fecha: boolean;
 }
@@ -97,7 +97,7 @@ export function lerOfx(texto: string): FaturaOfx {
   });
 
   const pagamento = (memo: string) => /^pagamento/i.test(memo);
-  const creditos = linhas.filter((l) => l.valor > 0 && !pagamento(l.memo)).map((l) => ({ nome: l.memo, valor: l.valor }));
+  const creditos = linhas.filter((l) => l.valor > 0 && !pagamento(l.memo)).map((l) => ({ nome: nomeLimpo(l.memo), valor: l.valor, id: l.id, data: l.data }));
   const debitos = linhas.filter((l) => l.valor < 0);
   if (!debitos.length) throw new Error('O arquivo não tem nenhuma compra.');
 
@@ -149,10 +149,11 @@ export const mesDoOfx = (f: FaturaOfx, cartao: Cartao): Mes => f.mes ?? proximaF
 export function revisar(f: FaturaOfx, e: Estado, cartao: Cartao): Revisao {
   const mes = mesDoOfx(f, cartao);
   const naFatura = new Set(itensFatura(e, cartao.id, mes).filter((i) => !i.prevista).map((i) => i.id));
-  const doCartao = e.compras.filter((c) => c.cartaoId === cartao.id && !c.prevista);
+  const doCartao = e.compras.filter((c) => c.cartaoId === cartao.id && !c.prevista && !c.estorno);
   const compras = new Set(doCartao.filter((c) => naFatura.has(c.id)));
   const fora = new Set(doCartao.filter((c) => !naFatura.has(c.id)));
-  const assinaturas = new Set(e.assinaturas.filter((a) => a.cartaoId === cartao.id));
+  const assinaturas = new Set(e.assinaturas.filter((a) => a.cartaoId === cartao.id && assinaturaNoMes(a, mes)));
+  const estornos = new Set(e.compras.filter((c) => c.estorno && naFatura.has(c.id)));
   const itens = new Set(f.itens);
   const correcoes: Correcao[] = [];
   const casadas: { nome: string; valor: number }[] = [];
@@ -160,6 +161,8 @@ export function revisar(f: FaturaOfx, e: Estado, cartao: Cartao): Revisao {
 
   const primeira = (i: ItemOfx) => somarMeses(mes, 1 - i.parcela);
   const numero = (c: Compra) => mesesEntre(c.primeiraFatura, mes) + 1;
+  /** Valor da parcela desta fatura: a 1ª pode ser diferente. */
+  const doMes = (c: Compra) => (numero(c) === 1 ? c.valorPrimeira : null) ?? c.valorParcela;
   const mesmaParcela = (i: ItemOfx, c: Compra) => c.parcelas === i.parcelas && numero(c) === i.parcela;
   const perto = (i: ItemOfx, c: Compra) => i.parcelas > 1 || (!!c.dataCompra && diasEntre(c.dataCompra, i.compra ?? i.data) <= DIAS_DE_FOLGA);
   const casar = (regra: (i: ItemOfx, c: Compra) => boolean, lista: Set<Compra>, feito: (i: ItemOfx, c: Compra) => void) => {
@@ -171,16 +174,16 @@ export function revisar(f: FaturaOfx, e: Estado, cartao: Cartao): Revisao {
       feito(i, c);
     }
   };
-  const certa = (_: ItemOfx, c: Compra) => { certas++; casadas.push({ nome: c.descricao, valor: c.valorParcela }); };
+  const certa = (_: ItemOfx, c: Compra) => { certas++; casadas.push({ nome: c.descricao, valor: doMes(c) }); };
   const corrigir = (motivo: (i: ItemOfx, c: Compra) => string, mudar: (i: ItemOfx) => Partial<Compra>) =>
     (i: ItemOfx, c: Compra) => {
-      casadas.push({ nome: c.descricao, valor: c.valorParcela });
+      casadas.push({ nome: c.descricao, valor: doMes(c) });
       correcoes.push({ id: c.id, nome: c.descricao, motivo: motivo(i, c), compra: { ...c, ...mudar(i) } });
     };
 
   // Do mais certo para o mais duvidoso. Cada cobrança e cada compra só casam uma vez.
   const valor = (i: ItemOfx, v: number) => quaseIgual(i.valor, v);
-  casar((i, c) => valor(i, c.valorParcela) && mesmaParcela(i, c) && parecidos(i.nome, c.descricao) && perto(i, c), compras, certa);
+  casar((i, c) => valor(i, doMes(c)) && mesmaParcela(i, c) && parecidos(i.nome, c.descricao) && perto(i, c), compras, certa);
   for (const i of [...itens]) {
     const a = i.parcelas === 1 && [...assinaturas].find((x) => valor(i, x.valor) && parecidos(i.nome, x.nome));
     if (!a) continue;
@@ -189,25 +192,26 @@ export function revisar(f: FaturaOfx, e: Estado, cartao: Cartao): Revisao {
     certas++;
     casadas.push({ nome: a.nome, valor: a.valor });
   }
-  casar((i, c) => valor(i, c.valorParcela) && mesmaParcela(i, c) && parecidos(i.nome, c.descricao), compras, certa);
-  casar((i, c) => valor(i, c.valorParcela) && mesmaParcela(i, c) && perto(i, c), compras, certa);
+  casar((i, c) => valor(i, doMes(c)) && mesmaParcela(i, c) && parecidos(i.nome, c.descricao), compras, certa);
+  casar((i, c) => valor(i, doMes(c)) && mesmaParcela(i, c) && perto(i, c), compras, certa);
 
   const fatura = corrigir(
     (i) => (i.parcelas > 1 ? `É a parcela ${i.parcela} de ${i.parcelas} nesta fatura` : 'Está lançada em outra fatura'),
     (i) => ({ primeiraFatura: primeira(i), parcelas: i.parcelas }));
   const mesmaCompra = (i: ItemOfx, c: Compra) =>
-    c.parcelas === i.parcelas && valor(i, c.valorParcela) && parecidos(i.nome, c.descricao) && perto(i, c);
+    c.parcelas === i.parcelas && valor(i, doMes(c)) && parecidos(i.nome, c.descricao) && perto(i, c);
   casar(mesmaCompra, compras, fatura);
   casar(mesmaCompra, fora, fatura);
   // Parcelada que foi lançada como à vista: o valor da parcela é o mesmo, só falta o número de vezes.
-  casar((i, c) => i.parcelas > 1 && c.parcelas === 1 && valor(i, c.valorParcela) && parecidos(i.nome, c.descricao) &&
+  casar((i, c) => i.parcelas > 1 && c.parcelas === 1 && valor(i, doMes(c)) && parecidos(i.nome, c.descricao) &&
     !!c.dataCompra && diasEntre(c.dataCompra, i.compra ?? i.data) <= DIAS_DE_FOLGA, compras,
   corrigir((i) => `É em ${i.parcelas}x, parcela ${i.parcela} de ${i.parcelas} nesta fatura`, (i) => ({ primeiraFatura: primeira(i), parcelas: i.parcelas })));
 
   const reais = (v: number) => v.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
   const pouco = (i: ItemOfx, v: number) => Math.abs(i.valor - v) <= v * 0.1;
-  casar((i, c) => mesmaParcela(i, c) && parecidos(i.nome, c.descricao) && perto(i, c) && pouco(i, c.valorParcela), compras,
-    corrigir((i, c) => `O valor é ${reais(i.valor)}, não ${reais(c.valorParcela)}`, (i) => ({ valorParcela: i.valor })));
+  casar((i, c) => mesmaParcela(i, c) && parecidos(i.nome, c.descricao) && perto(i, c) && pouco(i, doMes(c)), compras,
+    corrigir((i, c) => `${i.parcelas > 1 && i.parcela === 1 ? 'A 1ª parcela' : 'O valor'} é ${reais(i.valor)}, não ${reais(doMes(c))}`,
+      (i) => (i.parcelas > 1 && i.parcela === 1 ? { valorPrimeira: i.valor } : { valorParcela: i.valor })));
   for (const i of [...itens]) {
     const a = i.parcelas === 1 && [...assinaturas].find((x) => parecidos(i.nome, x.nome) && pouco(i, x.valor));
     if (!a) continue;
@@ -220,6 +224,14 @@ export function revisar(f: FaturaOfx, e: Estado, cartao: Cartao): Revisao {
     });
   }
 
+  const creditos = f.creditos.filter((c) => {
+    const igual = [...estornos].find((x) => quaseIgual(doMes(x), c.valor));
+    if (!igual) return true;
+    estornos.delete(igual);
+    certas++;
+    return false;
+  });
+
   const ids = new Set(e.compras.map((c) => c.id));
   const novas = [...itens].map((i): Compra => ({
     // O mesmo código pode já estar no app, em outro cartão ou editado à mão.
@@ -230,9 +242,18 @@ export function revisar(f: FaturaOfx, e: Estado, cartao: Cartao): Revisao {
     categoria: sugerirCategoria(i.nome, e.compras, [...CATEGORIAS, ...e.categorias.map((c) => c.nome)]) ?? 'Outros',
     prevista: false, ativa: true,
   }));
+  novas.push(...creditos.map((c, n): Compra => {
+    const id = `cr-${(c.id || `${mes}-${n}-${c.valor}`).replace(/[^\w-]/g, '')}`.slice(0, 64);
+    return {
+      id: ids.has(id) ? crypto.randomUUID() : id, descricao: c.nome.slice(0, 80), cartaoId: cartao.id, valorParcela: c.valor, parcelas: 1,
+      dataCompra: c.data ?? null, primeiraFatura: mes, prevista: false, ativa: true, estorno: true,
+      categoria: sugerirCategoria(c.nome, e.compras, [...CATEGORIAS, ...e.categorias.map((x) => x.nome)]) ?? 'Outros',
+    };
+  }));
 
   const sobram = [
-    ...[...compras].map((c) => ({ id: c.id, nome: c.descricao, valor: c.valorParcela })),
+    ...[...compras].map((c) => ({ id: c.id, nome: c.descricao, valor: doMes(c) })),
+    ...[...estornos].map((c) => ({ id: c.id, nome: c.descricao, valor: -doMes(c) })),
     ...[...assinaturas].map((a) => ({ id: a.id, nome: a.nome, valor: a.valor })),
   ].map((x) => ({ ...x, repetida: casadas.some((c) => c.valor === x.valor && normal(c.nome) === normal(x.nome)) }));
   return { cartao, mes, novas, correcoes, certas, sobram };

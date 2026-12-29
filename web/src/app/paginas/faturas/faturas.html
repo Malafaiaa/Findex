@@ -62,6 +62,7 @@
             @case ('sobra') { <strong class="diferente">Aqui tem {{ r.diferenca | currency }} a mais que o banco</strong> }
           }
           <p class="dica">O banco mostrava {{ r.total.valor | currency }} em {{ r.total.dia | diaExtenso }}.
+            @if (r.aCobrar.length) { Sem contar {{ r.aCobrar.join(', ') }}: ainda não tinha sido cobrado. }
             @if (r.situacao === 'falta') { Importe o OFX ou procure a compra que não foi lançada. }
             @if (r.situacao === 'sobra') {
               @if (r.suspeitos.length) { É o valor de {{ r.suspeitos.join(' ou ') }}: veja se já foi cobrado. }
@@ -110,11 +111,15 @@
         <div class="cresce">
           <strong>{{ i.nome }}</strong> @if (i.prevista) { <span class="tag">prevista</span> }
           <div class="dica">{{ cartao() ? '' : i.cartao + ', ' }}{{ cartao() ? i.detalhe : i.detalhe.toLowerCase() }}{{ i.categoria === 'Assinaturas' ? '' : ', ' + i.categoria }}</div>
+          @if (i.categoria === 'Assinaturas') { <button type="button" class="link" [attr.aria-label]="i.nome + ' não foi cobrada neste mês'" (click)="pular(i.id, true)">Não foi cobrada neste mês</button> }
         </div>
         <span class="valor">{{ i.valor | currency }}</span>
       </li>
     } @empty {
       <li class="vazio cresce">Nada neste mês.</li>
+    }
+    @for (p of puladas(); track p.id) {
+      <li class="pulada"><span class="cresce">{{ p.nome }}, sem cobrança neste mês</span><button type="button" class="link" [attr.aria-label]="'Voltar a contar ' + p.nome" (click)="pular(p.id, false)">Voltar a contar</button></li>
     }
   </ul>
 </section>

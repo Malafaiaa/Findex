@@ -2,7 +2,8 @@ import { CurrencyPipe } from '@angular/common';
 import { Component, computed, inject, signal } from '@angular/core';
 import { NonNullableFormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { LucideDynamicIcon } from '@lucide/angular';
-import { centavos } from '../../core/calculos';
+import { assinaturaNoMes, centavos } from '../../core/calculos';
+import { mesDe, nomeMes } from '../../core/datas';
 import { FinancasStore } from '../../core/financas.store';
 import { Assinatura } from '../../core/modelos';
 
@@ -16,7 +17,7 @@ export class Assinaturas {
   private readonly fb = inject(NonNullableFormBuilder);
   protected readonly editando = signal<Assinatura | null>(null);
   protected readonly total = computed(() =>
-    centavos(this.store.assinaturas().reduce((s, a) => s + a.valor, 0)),
+    centavos(this.store.assinaturas().filter((a) => assinaturaNoMes({ ...a, pulos: [] }, mesDe(this.store.hoje()))).reduce((s, a) => s + a.valor, 0)),
   );
 
   protected readonly form = this.fb.group({
@@ -24,7 +25,9 @@ export class Assinaturas {
     cartaoId: [this.store.cartoes()[0].id, Validators.required],
     valor: [null as number | null, [Validators.required, Validators.min(0.01)]],
     diaCobranca: [null as number | null, [Validators.min(1), Validators.max(31)]],
-  });
+    inicio: [''],
+    fim: [''],
+  }, { validators: (g) => (g.value.inicio && g.value.fim && g.value.fim < g.value.inicio ? { periodo: true } : null) });
 
   protected salvar(): void {
     if (this.form.invalid) {
@@ -33,15 +36,21 @@ export class Assinaturas {
     }
     const v = this.form.getRawValue();
     this.store.salvarAssinatura({
-      ...v, nome: v.nome.trim(), valor: v.valor!, id: this.editando()?.id ?? crypto.randomUUID(),
+      ...v, nome: v.nome.trim(), valor: v.valor!, inicio: v.inicio || null, fim: v.fim || null, pulos: this.editando()?.pulos ?? [], id: this.editando()?.id ?? crypto.randomUUID(),
     });
     this.limpar();
   }
 
   protected editar(a: Assinatura): void {
     this.editando.set(a);
-    this.form.reset(a);
+    this.form.reset({ ...a, inicio: a.inicio ?? '', fim: a.fim ?? '' });
     document.getElementById('nome')?.focus();
+  }
+
+  protected periodo(a: Assinatura): string {
+    const hoje = mesDe(this.store.hoje());
+    if (a.fim) return a.fim < hoje ? `, acabou em ${nomeMes(a.fim)}` : `, até ${nomeMes(a.fim)}`;
+    return a.inicio && a.inicio > hoje ? `, começa em ${nomeMes(a.inicio)}` : '';
   }
 
   protected limpar(): void {

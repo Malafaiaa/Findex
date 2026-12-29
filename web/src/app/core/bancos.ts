@@ -114,7 +114,7 @@ export function faturaDoBanco(b: CartaoDoBanco, cartao: Cartao, mes: Mes): Fatur
       parcelas, parcela: parcelas > 1 ? Math.min(parcelas, Math.max(1, contada)) : 1,
     };
   });
-  const creditos = doMes.filter((c) => c.tipo === 'credito').map((c) => ({ nome: c.nome, valor: c.valor }));
+  const creditos = doMes.filter((c) => c.tipo === 'credito').map((c) => ({ nome: c.nome, valor: c.valor, id: c.id, data: c.data }));
   const soma = centavos(itens.reduce((s, i) => s + i.valor, 0) - creditos.reduce((s, c) => s + c.valor, 0));
   const fechada = b.faturas.find((f) => mesDe(f.vencimento) === mes);
   return {

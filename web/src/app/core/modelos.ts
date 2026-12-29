@@ -28,6 +28,12 @@ export interface Compra {
   prevista: boolean;
   /** Só para previstas: se deve contar no saldo. */
   ativa: boolean;
+  /** A 1ª parcela, quando vem diferente das outras. */
+  valorPrimeira?: number | null;
+  /** true = dinheiro que volta: desconta da fatura. Os valores continuam positivos. */
+  estorno?: boolean;
+  /** Quem vai devolver este dinheiro. */
+  pessoa?: string | null;
 }
 
 /** Categoria criada pela pessoa. As que já vêm no app estão em VISUAL_CATEGORIA. */
@@ -44,6 +50,11 @@ export interface Assinatura {
   cartaoId: string;
   valor: number;
   diaCobranca: number | null;
+  /** Primeira e última fatura. Vazio = sempre. */
+  inicio?: Mes | null;
+  fim?: Mes | null;
+  /** Faturas em que não foi cobrada. */
+  pulos?: Mes[];
 }
 
 /** Dinheiro que entra além do salário e do vale. */
@@ -110,6 +121,20 @@ export interface Viagem {
   fora: string[];
 }
 
+/** Teto de gasto por mês de fatura. */
+export interface Orcamento {
+  categoria: string;
+  valor: number;
+}
+
+/** Dinheiro que alguém devolveu. */
+export interface Recebimento {
+  id: string;
+  pessoa: string;
+  valor: number;
+  data: Dia;
+}
+
 export interface Estado {
   cartoes: Cartao[];
   compras: Compra[];
@@ -120,6 +145,8 @@ export interface Estado {
   totaisBanco: TotalBanco[];
   rendas: Renda[];
   viagens: Viagem[];
+  orcamentos: Orcamento[];
+  recebimentos: Recebimento[];
 }
 
 export interface ItemFatura {

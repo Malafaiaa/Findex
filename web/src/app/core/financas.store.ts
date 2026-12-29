@@ -3,10 +3,10 @@ import { Observable, firstValueFrom } from 'rxjs';
 import { ApiService, EstadoSalvo, mensagemDeErro } from './api.service';
 import { aPagar, centavos, limiteUsado, menorSaldo, projetar, proximaFatura, valorPago } from './calculos';
 import { paraDia } from './datas';
-import { Ajustes, Assinatura, CATEGORIAS, Cartao, Categoria, Compra, Estado, ICONES_CATEGORIA, Mes, Renda, TotalBanco, Viagem, VISUAL_CATEGORIA } from './modelos';
+import { Ajustes, Assinatura, CATEGORIAS, Cartao, Categoria, Compra, Estado, ICONES_CATEGORIA, Mes, Orcamento, Recebimento, Renda, TotalBanco, Viagem, VISUAL_CATEGORIA } from './modelos';
 
 const VAZIO: Estado = {
-  cartoes: [], compras: [], assinaturas: [], faturasPagas: [], categorias: [], totaisBanco: [], rendas: [], viagens: [],
+  cartoes: [], compras: [], assinaturas: [], faturasPagas: [], categorias: [], totaisBanco: [], rendas: [], viagens: [], orcamentos: [], recebimentos: [],
   ajustes: { saldo: 0, dataSaldo: paraDia(new Date()), salario: 0, vale: 0, diaVale: 15, meta: 0 },
 };
 
@@ -168,6 +168,20 @@ export class FinancasStore {
   async removerViagem(v: Viagem): Promise<void> {
     const ok = await this.enviar(this.api.removerViagem(v.id));
     if (ok) this.avisar(`Viagem "${v.nome}" excluída. As compras do cartão continuam.`, () => this.salvarViagem(v));
+  }
+
+  /** Valor zero apaga o orçamento. */
+  salvarOrcamento(o: Orcamento): Promise<boolean> {
+    return this.enviar(this.api.salvarOrcamento(o));
+  }
+
+  salvarRecebimento(r: Recebimento): Promise<boolean> {
+    return this.enviar(this.api.salvarRecebimento(r));
+  }
+
+  async removerRecebimento(r: Recebimento): Promise<void> {
+    const ok = await this.enviar(this.api.removerRecebimento(r.id));
+    if (ok) this.avisar(`Pagamento de ${r.pessoa} excluído.`, () => this.salvarRecebimento(r));
   }
 
   salvarAjustes(ajustes: Ajustes, cartoes: Cartao[]): Promise<boolean> {

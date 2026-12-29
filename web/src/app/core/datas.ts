@@ -58,3 +58,6 @@ export function diaPorExtenso(dia: Dia): string {
   const d = paraData(dia);
   return `${d.getDate()} de ${NOMES[d.getMonth()]}`;
 }
+
+/** Dias de `de` até `ate`. Negativo se `ate` já passou. */
+export const diasAte = (de: Dia, ate: Dia) => Math.round((paraData(ate).getTime() - paraData(de).getTime()) / 86_400_000);

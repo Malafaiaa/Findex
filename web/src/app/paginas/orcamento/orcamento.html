@@ -1,0 +1,35 @@
+<div class="titulo-pagina">
+  <div>
+    @let r = resumo();
+    @if (!r.quantas) { <h1>Orçamento</h1> }
+    @else if (r.gasto <= r.limite) { <h1>Restam <span class="degrade">{{ r.limite - r.gasto | currency }}</span><br />do orçamento</h1> }
+    @else { <h1>Passou <span class="ruim">{{ r.gasto - r.limite | currency }}</span><br />do orçamento</h1> }
+    <p class="sub">
+      @if (r.quantas) { {{ r.gasto | currency }} de {{ r.limite | currency }}, só nas categorias com teto.@if (r.estouradas) { {{ r.estouradas === 1 ? ' Uma passou do limite.' : ' ' + r.estouradas + ' passaram do limite.' }} } }
+      @else { Escreva quanto quer gastar por mês em cada categoria. O Início avisa quando chegar a 80%. }
+    </p>
+  </div>
+</div>
+
+<section class="painel">
+  <div class="cabeca-painel mes">
+    <button type="button" class="icone" aria-label="Mês anterior" (click)="mudarMes(-1)"><svg lucideIcon="chevron-left" aria-hidden="true"></svg></button>
+    <h2 aria-live="polite">Faturas de {{ mes() | mes }}</h2>
+    <button type="button" class="icone" aria-label="Próximo mês" (click)="mudarMes(1)"><svg lucideIcon="chevron-right" aria-hidden="true"></svg></button>
+  </div>
+  <ul class="lista">
+    @for (l of linhas(); track l.nome) {
+      <li>
+        <span class="selo" [style.--c]="l.cor"><svg [lucideIcon]="l.icone" aria-hidden="true"></svg></span>
+        <div class="cresce">
+          <strong>{{ l.nome }}</strong>
+          <div class="dica" [class.ruim]="l.limite && l.gasto > l.limite" [class.perto]="l.percentual >= 80 && l.gasto <= l.limite">{{ l.gasto | currency }}{{ l.limite ? ', ' + l.percentual + '%' : '' }}</div>
+          @if (l.limite) { <div class="barra" [style.--c]="l.gasto > l.limite ? 'var(--ruim)' : l.percentual >= 80 ? 'var(--meta)' : l.cor"><i [style.width.%]="l.percentual > 100 ? 100 : l.percentual"></i></div> }
+        </div>
+        <input #campo type="number" inputmode="decimal" step="0.01" min="0" placeholder="Sem teto" [value]="l.limite || ''"
+          [attr.aria-label]="'Teto de ' + l.nome" (change)="salvar(l.nome, campo, l.limite)" />
+      </li>
+    }
+  </ul>
+</section>
+<p class="dica nota">Conta pelo mês em que a fatura vence, com assinaturas e parcelas. Para tirar um teto, apague o valor.</p>

@@ -46,6 +46,24 @@
       </div>
     </div>
     <label class="marcar"><input type="checkbox" formControlName="prevista" /> Ainda não comprei, é só previsão</label>
+    <details [open]="maisOpcoes()" (toggle)="maisOpcoes.set($any($event.target).open)">
+      <summary>Mais opções</summary>
+      <div class="extras">
+        <label>Quem vai te pagar
+          <input formControlName="pessoa" autocomplete="off" list="pessoas-compra" placeholder="Deixe vazio se a compra é sua" />
+          <datalist id="pessoas-compra">@for (p of pessoas(); track p) { <option [value]="p"></option> }</datalist>
+          <small>Aparece em Quem me deve</small>
+        </label>
+        @if (form.controls.parcelas.value > 1) {
+          <label>Valor da 1ª parcela
+            <input type="number" inputmode="decimal" step="0.01" min="0.01" placeholder="Igual às outras" formControlName="valorPrimeira" />
+            @if (form.controls.valorPrimeira.invalid) { <small class="ruim">Informe um valor maior que zero.</small> }
+            @else { <small>Preencha só se ela vier diferente</small> }
+          </label>
+        }
+        <label class="marcar"><input type="checkbox" formControlName="estorno" /> É um estorno, o dinheiro volta para a fatura</label>
+      </div>
+    </details>
     @if (iguais(); as i) { @if (i.length) {
       <p class="repetida" role="status">{{ i.length === 1 ? 'Já existe uma compra igual' : 'Já existem ' + i.length + ' compras iguais' }} nesse dia, no {{ store.nomeCartao(i[0].cartaoId) }}. Se foram duas de verdade, pode salvar.</p>
     } }

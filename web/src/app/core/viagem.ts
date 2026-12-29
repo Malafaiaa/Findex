@@ -1,15 +1,11 @@
-import { centavos } from './calculos';
-import { paraData } from './datas';
+import { centavos, totalCompra } from './calculos';
+import { diasAte } from './datas';
 import { Compra, Dia, Viagem } from './modelos';
 
-const DIA = 86_400_000;
 /** Quantos dias vão de `de` até `ate`, contando os dois. */
-export const contarDias = (de: Dia, ate: Dia) => Math.round((paraData(ate).getTime() - paraData(de).getTime()) / DIA) + 1;
+export const contarDias = (de: Dia, ate: Dia) => diasAte(de, ate) + 1;
 
-/** Compra parcelada conta inteira: o dinheiro já foi gasto na viagem. */
-export const totalDaCompra = (c: Compra) => centavos(c.valorParcela * c.parcelas);
-
-/** Compras do cartão feitas nos dias da viagem, inclusive as que a pessoa tirou da conta. */
+/** Compras do cartão feitas nos dias da viagem, inclusive as que a pessoa tirou da conta. A parcelada conta inteira. */
 export function comprasNosDias(v: Viagem, compras: Compra[]): Compra[] {
   return compras
     .filter((c) => !c.prevista && !!c.dataCompra && c.dataCompra >= v.inicio && c.dataCompra <= v.fim)
@@ -38,7 +34,7 @@ export interface ResumoViagem {
 export function resumirViagem(v: Viagem, compras: Compra[], hoje: Dia): ResumoViagem {
   const somar = (l: { valor: number }[]) => centavos(l.reduce((s, x) => s + x.valor, 0));
   const noCartao = comprasNosDias(v, compras).filter((c) => !v.fora.includes(c.id))
-    .map((c) => ({ data: c.dataCompra!, valor: totalDaCompra(c) }));
+    .map((c) => ({ data: c.dataCompra!, valor: totalCompra(c) }));
   const doOrcamento = [...noCartao, ...v.gastos.filter((g) => !g.vale)];
   const gasto = somar(doOrcamento);
   const valeGasto = somar(v.gastos.filter((g) => g.vale));

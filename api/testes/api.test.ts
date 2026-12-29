@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { after, before, describe, it } from 'node:test';
 import { criarApp } from '../src/app.ts';
+import { calendarioDeVencimentos } from '../src/lembretes.ts';
 import { abrirBanco, enderecoDoBanco, type Banco } from '../src/banco/banco.ts';
 
 let banco: Banco;
@@ -14,10 +15,10 @@ const estado = {
     { id: 'azul', nome: 'Azul', limite: 500, diaFechamento: 31, diaVencimento: 5, cor: '#22b8f0' },
   ],
   compras: [
-    { id: 'c1', descricao: 'Tênis', cartaoId: 'roxo', valorParcela: 100.1, parcelas: 3, dataCompra: null, primeiraFatura: '2027-01', categoria: 'Roupas', prevista: false, ativa: true },
-    { id: 'c2', descricao: 'Viagem', cartaoId: 'roxo', valorParcela: 500, parcelas: 1, dataCompra: '2026-12-20', primeiraFatura: '2027-01', categoria: 'Lazer', prevista: true, ativa: true },
+    { id: 'c1', descricao: 'Tênis', cartaoId: 'roxo', valorParcela: 100.1, parcelas: 3, dataCompra: null, primeiraFatura: '2027-01', categoria: 'Roupas', prevista: false, ativa: true, valorPrimeira: 100.12, estorno: false, pessoa: 'Mãe' },
+    { id: 'c2', descricao: 'Viagem', cartaoId: 'roxo', valorParcela: 500, parcelas: 1, dataCompra: '2026-12-20', primeiraFatura: '2027-01', categoria: 'Lazer', prevista: true, ativa: true, valorPrimeira: null, estorno: false, pessoa: null },
   ],
-  assinaturas: [{ id: 'a1', nome: 'Música', cartaoId: 'roxo', valor: 20.2, diaCobranca: null }],
+  assinaturas: [{ id: 'a1', nome: 'Música', cartaoId: 'roxo', valor: 20.2, diaCobranca: null, inicio: '2026-10', fim: '2027-01', pulos: ['2026-11'] }],
   ajustes: { saldo: 1000, dataSaldo: '2026-12-31', salario: 2000, vale: 0, diaVale: 15, meta: 300 },
   faturasPagas: [],
   categorias: [{ id: 'k1', nome: 'Pets', icone: 'paw-print', cor: '#22c55e' }],
@@ -30,6 +31,8 @@ const estado = {
     id: 'v1', nome: 'Praia', inicio: '2027-01-08', fim: '2027-01-13', orcamento: 600, vale: 200, fora: ['c1'],
     gastos: [{ id: 'g1', descricao: 'Almoço', valor: 45.9, data: '2027-01-08', vale: true }],
   }],
+  orcamentos: [{ categoria: 'Pets', valor: 150 }],
+  recebimentos: [{ id: 'p1', pessoa: 'Mãe', valor: 50, data: '2026-12-30' }],
 };
 
 const pedir = (cookie: string, method: 'GET' | 'PUT' | 'POST' | 'DELETE', url: string, payload?: object) =>
@@ -51,6 +54,25 @@ before(async () => {
 after(async () => {
   await app.close();
   await banco.fechar();
+});
+
+describe('lembretes', () => {
+  const linhas = (diaVencimento: number, hoje: string, nome = 'Azul') =>
+    calendarioDeVencimentos([{ ...estado.cartoes[0]!, nome, diaVencimento }], hoje).split('\r\n');
+  it('começa no próximo vencimento', () => {
+    assert.ok(linhas(5, '2026-12-05').includes('DTSTART;VALUE=DATE:20261205'));
+    assert.ok(linhas(5, '2026-12-06').includes('DTSTART;VALUE=DATE:20270105'));
+    assert.ok(linhas(5, '2026-12-06').includes('RRULE:FREQ=MONTHLY;BYMONTHDAY=5'));
+  });
+  it('dia 31 vale como último dia nos meses curtos', () => {
+    assert.ok(linhas(31, '2027-02-10').includes('DTSTART;VALUE=DATE:20270228'));
+    assert.ok(linhas(31, '2027-02-10').includes('RRULE:FREQ=MONTHLY;BYMONTHDAY=28,29,30,31;BYSETPOS=-1'));
+  });
+  it('protege o nome e respeita o tamanho da linha', () => {
+    const l = linhas(5, '2026-12-05', 'Cartão, da; Mãe çççççççççççççççççççç');
+    assert.ok(l.some((x) => x.includes('Cartão\\, da\\; Mãe')));
+    assert.ok(l.every((x) => Buffer.byteLength(x) <= 75));
+  });
 });
 
 describe('banco', () => {
@@ -160,7 +182,7 @@ describe('finanças', () => {
     const respostas = await Promise.all([pedir(ana, 'PUT', url), pedir(ana, 'PUT', url)]);
     assert.deepEqual(respostas.map((r) => r.statusCode).sort(), [200, 409]);
     const pago = (await pedir(ana, 'GET', '/dados')).json();
-    assert.equal(pago.ajustes.saldo, 879.7); // 1000 - 100,10 - 20,20, sem a viagem prevista
+    assert.equal(pago.ajustes.saldo, 879.68); // 1000 - 100,12 (1ª parcela) - 20,20, sem a viagem prevista
     assert.deepEqual((await pedir(ana, 'DELETE', url)).json(), estado);
   });
   it('não devolve o valor se o saldo foi corrigido à mão', async () => {
@@ -202,10 +224,46 @@ describe('finanças', () => {
     assert.deepEqual((await pedir(bia, 'DELETE', '/viagens/v2')).json().viagens, []);
     assert.deepEqual((await pedir(ana, 'DELETE', '/viagens/v2')).json(), estado);
   });
+  it('orçamento segue a categoria: renomeia, apaga e zera', async () => {
+    const pets = estado.categorias[0]!;
+    assert.deepEqual((await pedir(ana, 'PUT', '/categorias/k1', { ...pets, nome: 'Bichos' })).json().orcamentos, [{ categoria: 'Bichos', valor: 150 }]);
+    assert.deepEqual((await pedir(ana, 'DELETE', '/categorias/k1')).json().orcamentos, []);
+    await pedir(ana, 'PUT', '/orcamentos', { categoria: 'Lazer', valor: 10 });
+    assert.deepEqual((await pedir(ana, 'PUT', '/orcamentos', { categoria: 'Lazer', valor: 99.9 })).json().orcamentos, [{ categoria: 'Lazer', valor: 99.9 }]);
+    assert.deepEqual((await pedir(bia, 'GET', '/dados')).json().orcamentos, []);
+    assert.deepEqual((await pedir(ana, 'PUT', '/orcamentos', { categoria: 'Lazer', valor: 0 })).json().orcamentos, []);
+    assert.deepEqual((await pedir(ana, 'PUT', '/dados', estado)).json(), estado);
+  });
+  it('recebimentos: só na conta certa', async () => {
+    const novo = { id: 'p2', pessoa: 'Zé', valor: 12.5, data: '2026-12-31' };
+    assert.deepEqual((await pedir(ana, 'PUT', '/recebimentos/p2', novo)).json().recebimentos, [novo, ...estado.recebimentos]);
+    assert.equal((await pedir(ana, 'PUT', '/recebimentos/p2', { ...novo, valor: -1 })).statusCode, 400);
+    await pedir(bia, 'DELETE', '/recebimentos/p2');
+    assert.equal((await pedir(ana, 'GET', '/dados')).json().recebimentos.length, 2);
+    assert.deepEqual((await pedir(ana, 'DELETE', '/recebimentos/p2')).json(), estado);
+  });
+  it('fatura: estorno desconta e assinatura vale só no período', async () => {
+    const pagar = async (compras: object[], mes: string) => {
+      await pedir(ana, 'PUT', '/dados', { ...estado, compras });
+      return (await pedir(ana, 'PUT', `/faturas/roxo/${mes}/pagamento`)).json().faturasPagas[0]?.valor;
+    };
+    const c1 = estado.compras[0]!;
+    assert.equal(await pagar([c1, { ...c1, id: 'e', parcelas: 1, valorParcela: 30, valorPrimeira: null, estorno: true }], '2027-01'), 90.32);
+    assert.equal(await pagar([c1], '2027-02'), 100.1); // a assinatura acabou em janeiro
+    assert.equal((await pedir(ana, 'PUT', '/assinaturas/a1', { ...estado.assinaturas[0], fim: '2026-09' })).statusCode, 400);
+    assert.deepEqual((await pedir(ana, 'PUT', '/dados', estado)).json(), estado);
+  });
+  it('calendário de vencimentos: precisa de login e não leva valores', async () => {
+    assert.equal((await pedir('', 'GET', '/lembretes.ics')).statusCode, 401);
+    const r = await pedir(ana, 'GET', '/lembretes.ics');
+    assert.match(String(r.headers['content-type']), /text\/calendar/);
+    assert.equal(r.body.match(/BEGIN:VEVENT/g)?.length, 2);
+    assert.ok(!/1000|500|R\$/.test(r.body));
+  });
   it('carrega backup antigo, sem os totais do banco nem as rendas', async () => {
-    const { totaisBanco: _, rendas: _r, viagens: _v, ...antigo } = estado;
+    const { totaisBanco: _, rendas: _r, viagens: _v, orcamentos: _o, recebimentos: _p, ...antigo } = estado;
     const salvo = (await pedir(ana, 'PUT', '/dados', antigo)).json();
-    assert.deepEqual([salvo.totaisBanco, salvo.rendas, salvo.viagens], [[], [], []]);
+    assert.deepEqual([salvo.totaisBanco, salvo.rendas, salvo.viagens, salvo.orcamentos, salvo.recebimentos], [[], [], [], [], []]);
     assert.deepEqual((await pedir(ana, 'PUT', '/dados', estado)).json(), estado);
   });
   it('só remove cartão sem uso', async () => {

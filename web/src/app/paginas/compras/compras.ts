@@ -2,7 +2,7 @@ import { CurrencyPipe, DatePipe } from '@angular/common';
 import { Component, afterRenderEffect, computed, inject, input, signal, untracked, viewChild } from '@angular/core';
 import { Router } from '@angular/router';
 import { LucideDynamicIcon } from '@lucide/angular';
-import { proximaFatura } from '../../core/calculos';
+import { proximaFatura, totalCompra } from '../../core/calculos';
 import { mesesEntre } from '../../core/datas';
 import { FinancasStore } from '../../core/financas.store';
 import { Compra } from '../../core/modelos';
@@ -37,12 +37,12 @@ export class Compras {
   protected readonly lista = computed(() => {
     const texto = semAcento(this.busca().trim());
     return this.store.compras()
-      .filter((c) => this.passa(c, this.filtro()) && semAcento(`${c.descricao} ${c.categoria}`).includes(texto))
+      .filter((c) => this.passa(c, this.filtro()) && semAcento(`${c.descricao} ${c.categoria} ${c.pessoa ?? ''}`).includes(texto))
       .map((c) => {
         const cartao = this.store.cartoes().find((x) => x.id === c.cartaoId);
         const passadas = cartao ? mesesEntre(c.primeiraFatura, proximaFatura(cartao, this.store.hoje())) : 0;
         const pagas = Math.min(c.parcelas, Math.max(0, passadas));
-        return { ...c, cor: cartao?.cor ?? '#71717a', pagas, percentual: (pagas / c.parcelas) * 100, original: c };
+        return { ...c, total: Math.abs(totalCompra(c)), cor: cartao?.cor ?? '#71717a', pagas, percentual: (pagas / c.parcelas) * 100, original: c };
       });
   });
 

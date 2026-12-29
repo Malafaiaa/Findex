@@ -30,4 +30,6 @@ export const DADOS_EXEMPLO: Estado = {
   totaisBanco: [],
   rendas: [],
   viagens: [],
+  orcamentos: [],
+  recebimentos: [],
 };

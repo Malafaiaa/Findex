@@ -1,7 +1,8 @@
 import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
 import type { Banco } from '../banco/banco.ts';
-import { ajustesECartoes, assinatura, categoria, compra, estado, lote, mes, renda, totalDoBanco, viagem } from '../esquemas.ts';
+import { ajustesECartoes, assinatura, categoria, compra, estado, lote, mes, orcamento, recebimento, renda, totalDoBanco, viagem } from '../esquemas.ts';
+import { calendarioDeVencimentos } from '../lembretes.ts';
 import * as repo from '../financas.repo.ts';
 import type { Sessoes } from './conta.ts';
 
@@ -68,6 +69,29 @@ export async function rotasFinancas(app: FastifyInstance, { banco, sessoes }: { 
   app.delete('/viagens/:id', async (req) => {
     await banco.query('delete from viagens where usuario_id = $1 and id = $2', [req.uid, comId.parse(req.params).id]);
     return repo.lerEstado(banco, req.uid);
+  });
+
+  app.put('/orcamentos', async (req) => {
+    await repo.salvarOrcamento(banco, req.uid, orcamento.parse(req.body));
+    return repo.lerEstado(banco, req.uid);
+  });
+
+  app.put('/recebimentos/:id', async (req) => {
+    const { id } = comId.parse(req.params);
+    await repo.salvarRecebimento(banco, req.uid, recebimento.parse({ ...(req.body as object), id }));
+    return repo.lerEstado(banco, req.uid);
+  });
+  app.delete('/recebimentos/:id', async (req) => {
+    await banco.query('delete from recebimentos where usuario_id = $1 and id = $2', [req.uid, comId.parse(req.params).id]);
+    return repo.lerEstado(banco, req.uid);
+  });
+
+  /** Vencimentos para o calendário do celular. */
+  app.get('/lembretes.ics', async (req, res) => {
+    const { cartoes } = await repo.lerEstado(banco, req.uid);
+    const hoje = new Date().toLocaleDateString('sv-SE', { timeZone: 'America/Sao_Paulo' });
+    return res.header('content-type', 'text/calendar; charset=utf-8')
+      .header('content-disposition', 'inline; filename="findex-vencimentos.ics"').send(calendarioDeVencimentos(cartoes, hoje));
   });
 
   app.put('/categorias/:id', async (req) => {

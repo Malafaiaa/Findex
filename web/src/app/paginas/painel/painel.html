@@ -12,6 +12,19 @@
   <button type="button" class="botao" (click)="formulario.abrir()"><svg lucideIcon="plus" aria-hidden="true"></svg> Nova compra</button>
 </div>
 
+<app-primeiros-passos />
+
+@for (v of vencimentos(); track v.cartao.id + v.mes) {
+  <a class="painel viagem" [routerLink]="['/faturas', v.cartao.id]" [style.--c]="v.cartao.cor">
+    <span class="selo"><svg lucideIcon="receipt-text" aria-hidden="true"></svg></span>
+    <span class="cresce">
+      <strong>{{ v.cartao.nome }} {{ v.dias < 0 ? 'venceu dia ' + (v.dia | date: 'dd/MM') : v.dias === 0 ? 'vence hoje' : v.dias === 1 ? 'vence amanhã' : 'vence em ' + v.dias + ' dias' }}</strong>
+      <small [class.ruim]="v.dias < 0">{{ v.valor | currency }}{{ v.dias < 0 ? ' sem marcar como pago' : '' }}</small>
+    </span>
+    <svg lucideIcon="chevron-right" aria-hidden="true"></svg>
+  </a>
+}
+
 @if (viagem(); as v) {
   <a class="painel viagem" routerLink="/viagem">
     <span class="selo"><svg lucideIcon="plane" aria-hidden="true"></svg></span>
@@ -25,8 +38,6 @@
     </span>
     <svg lucideIcon="chevron-right" aria-hidden="true"></svg>
   </a>
-} @else {
-  <p class="planejar"><a routerLink="/viagem"><svg lucideIcon="plane" aria-hidden="true"></svg> Planejar uma viagem</a></p>
 }
 
 <div class="indicadores">
@@ -62,7 +73,12 @@
         <button type="button" class="icone" aria-label="Próximo mês" (click)="mudarMes(1)"><svg lucideIcon="chevron-right" aria-hidden="true"></svg></button>
       </div>
     </div>
-    @if (categorias().length) { <app-rosca-categorias [dados]="categorias()" /> } @else { <p class="vazio">Nenhum gasto neste mês.</p> }
+    @if (categorias().length) { <app-rosca-categorias [dados]="categorias()" />
+      @for (o of apertados(); track o.categoria) {
+        <p class="aperto" [class.ruim]="o.percentual > 100"><strong>{{ o.categoria }}</strong>: {{ o.percentual }}% do orçamento de {{ o.limite | currency }}</p>
+      }
+      <p class="rodape"><a routerLink="/orcamento">{{ store.dados().orcamentos.length ? 'Ver orçamento' : 'Definir orçamento por categoria' }}</a></p>
+     } @else { <p class="vazio">Nenhum gasto neste mês.</p> }
   </section>
 
   <section class="painel">
@@ -107,4 +123,9 @@
     }
   </section>
 </div>
+<nav class="atalhos" aria-label="Mais ferramentas">
+  @for (a of atalhos; track a.rota) {
+    <a class="painel" [routerLink]="a.rota"><span class="selo"><svg [lucideIcon]="a.icone" aria-hidden="true"></svg></span><span><strong>{{ a.nome }}</strong><small>{{ a.texto }}</small></span></a>
+  }
+</nav>
 <app-form-compra #formulario />

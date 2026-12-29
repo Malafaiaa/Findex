@@ -7,6 +7,7 @@ import { faturaDaCompra } from '../core/calculos';
 import { sugerirCategoria } from '../core/categoria-automatica';
 import { repetidas } from '../core/conferir';
 import { mesDe, nomeMes, somarMeses } from '../core/datas';
+import { devedores } from '../core/pessoas';
 import { FinancasStore } from '../core/financas.store';
 import { Compra } from '../core/modelos';
 import { FormCategoria } from './form-categoria';
@@ -16,13 +17,15 @@ import { FormCategoria } from './form-categoria';
   selector: 'app-form-compra',
   imports: [ReactiveFormsModule, LucideDynamicIcon, FormCategoria],
   templateUrl: './form-compra.html',
-  styles: `.link { display: inline-flex; align-items: center; gap: 5px; min-height: 36px; padding: 0; border: 0; background: none; color: var(--link); font-weight: 550; } .link svg { width: 16px; height: 16px; } .repetida { padding: 11px 14px; border-radius: 12px; color: var(--texto); background: color-mix(in srgb, var(--meta) 13%, transparent); }`,
+  styles: `.link { display: inline-flex; align-items: center; gap: 5px; min-height: 36px; padding: 0; border: 0; background: none; color: var(--link); font-weight: 550; } .link svg { width: 16px; height: 16px; } details { border: 1px solid var(--linha); border-radius: 12px; } summary { padding: 11px 14px; color: var(--link); font-weight: 550; cursor: pointer; } .extras { display: grid; gap: 16px; padding: 4px 14px 16px; } .repetida { padding: 11px 14px; border-radius: 12px; color: var(--texto); background: color-mix(in srgb, var(--meta) 13%, transparent); }`,
 })
 export class FormCompra {
   protected readonly store = inject(FinancasStore);
   private readonly fb = inject(NonNullableFormBuilder);
   private readonly janela = viewChild.required<ElementRef<HTMLDialogElement>>('janela');
   protected readonly editando = signal<Compra | null>(null);
+  protected readonly maisOpcoes = signal(false);
+  protected readonly pessoas = computed(() => devedores(this.store.dados(), this.store.hoje()).map((d) => d.nome));
 
   protected readonly form = this.fb.group({
     descricao: ['', [Validators.required, Validators.maxLength(80)]],
@@ -33,6 +36,9 @@ export class FormCompra {
     primeiraFatura: ['', Validators.required],
     categoria: ['Outros' as string],
     prevista: [false],
+    valorPrimeira: [null as number | null, Validators.min(0.01)],
+    pessoa: ['', Validators.maxLength(60)],
+    estorno: [false],
   });
 
   /** Mês escolhido: entra na lista mesmo se for antigo. */
@@ -49,7 +55,7 @@ export class FormCompra {
   /** Já existe uma igual? Só avisa: duas corridas no mesmo dia podem ser de verdade. */
   protected readonly iguais = computed(() => {
     this.valores();
-    const { data, valorParcela, ...resto } = this.form.getRawValue();
+    const { data, valorParcela, valorPrimeira: _v, pessoa: _p, ...resto } = this.form.getRawValue();
     return repetidas(this.store.compras(), { ...resto, valorParcela: valorParcela ?? 0, dataCompra: data || null }, this.editando()?.id);
   });
 
@@ -69,10 +75,11 @@ export class FormCompra {
 
   abrir(compra: Compra | null = null): void {
     this.editando.set(compra);
+    this.maisOpcoes.set(!!(compra?.pessoa || compra?.valorPrimeira || compra?.estorno));
     this.escolheuCategoria = !!compra;
     if (compra) {
       // emitEvent: false mantém a fatura que já estava salva.
-      this.form.reset({ ...compra, data: compra.dataCompra ?? '' }, { emitEvent: false });
+      this.form.reset({ ...compra, data: compra.dataCompra ?? '', pessoa: compra.pessoa ?? '', estorno: !!compra.estorno }, { emitEvent: false });
       this.form.controls.primeiraFatura.updateValueAndValidity();
     } else {
       this.form.reset({ cartaoId: this.form.controls.cartaoId.value, data: this.store.hoje() });
@@ -90,13 +97,15 @@ export class FormCompra {
       this.form.markAllAsTouched();
       return;
     }
-    const { data, valorParcela, descricao, ...resto } = this.form.getRawValue();
+    const { data, valorParcela, descricao, valorPrimeira, pessoa, ...resto } = this.form.getRawValue();
     const atual = this.editando();
     this.store.salvarCompra({
       ...resto,
       descricao: descricao.trim(),
       valorParcela: valorParcela!,
       dataCompra: data || null,
+      valorPrimeira: resto.parcelas > 1 && valorPrimeira !== valorParcela ? valorPrimeira : null,
+      pessoa: pessoa.trim() || null,
       id: atual?.id ?? crypto.randomUUID(),
       ativa: atual?.ativa ?? true,
     });

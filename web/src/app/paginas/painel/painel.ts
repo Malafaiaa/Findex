@@ -2,7 +2,7 @@ import { CurrencyPipe, DatePipe } from '@angular/common';
 import { Component, computed, inject, linkedSignal, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { LucideDynamicIcon } from '@lucide/angular';
-import { centavos, gastosPorCategoria, valorFatura } from '../../core/calculos';
+import { assinaturaNoMes, centavos, gastosPorCategoria, usoDosOrcamentos, valorFatura, vencimentosPerto } from '../../core/calculos';
 import { diaNoMes, mesDe, somarMeses } from '../../core/datas';
 import { resumirViagem, viagemPrincipal } from '../../core/viagem';
 import { FinancasStore } from '../../core/financas.store';
@@ -11,13 +11,14 @@ import { BarrasFaturas } from '../../compartilhado/barras-faturas';
 import { FormCompra } from '../../compartilhado/form-compra';
 import { GraficoSaldo } from '../../compartilhado/grafico-saldo';
 import { DiaExtensoPipe, MesPipe } from '../../compartilhado/mes.pipe';
+import { PrimeirosPassos } from '../../compartilhado/primeiros-passos';
 import { RoscaCategorias } from '../../compartilhado/rosca-categorias';
 
 @Component({
   selector: 'app-painel',
   imports: [
     CurrencyPipe, DatePipe, RouterLink, LucideDynamicIcon, GraficoSaldo, RoscaCategorias, BarrasFaturas,
-    FormCompra, MesPipe, DiaExtensoPipe,
+    FormCompra, PrimeirosPassos, MesPipe, DiaExtensoPipe,
   ],
   templateUrl: './painel.html',
   styleUrl: './painel.css',
@@ -42,6 +43,16 @@ export class Painel {
   protected readonly visiveis = computed(() => this.store.eventos().filter((e) => e.data <= this.fim()));
   protected readonly proximos = computed(() => (this.verTudo() ? this.visiveis() : this.visiveis().slice(0, 5)));
 
+  protected readonly atalhos = [
+    { rota: '/viagem', icone: 'plane', nome: 'Viagem', texto: 'Quanto cabe por dia' },
+    { rota: '/orcamento', icone: 'target', nome: 'Orçamento', texto: 'Teto por categoria' },
+    { rota: '/quem-me-deve', icone: 'users', nome: 'Quem me deve', texto: 'Compras para outras pessoas' },
+    { rota: '/ajustes', icone: 'bell', nome: 'Lembretes', texto: 'Vencimentos no calendário' },
+  ];
+  protected readonly vencimentos = computed(() => vencimentosPerto(this.store.dados(), this.store.hoje()));
+  /** Categorias que já usaram 80% do teto. */
+  protected readonly apertados = computed(() => usoDosOrcamentos(this.store.dados(), this.mesCategorias()).filter((o) => o.percentual >= 80));
+
   /** Só a viagem de agora ou a próxima. As que passaram ficam na tela delas. */
   protected readonly viagem = computed(() => {
     const v = viagemPrincipal(this.store.viagens(), this.store.hoje());
@@ -60,7 +71,7 @@ export class Painel {
       { icone: 'wallet', nome: 'Saldo na conta', valor: this.store.ajustes().saldo },
       { icone: 'receipt-text', nome: 'Próximas faturas', valor: soma((r) => r.fatura) },
       { icone: 'credit-card', nome: 'Limite livre', valor: soma((r) => r.livre) },
-      { icone: 'repeat', nome: 'Assinaturas por mês', valor: centavos(this.store.assinaturas().reduce((s, a) => s + a.valor, 0)) },
+      { icone: 'repeat', nome: 'Assinaturas por mês', valor: centavos(this.store.assinaturas().filter((a) => assinaturaNoMes({ ...a, pulos: [] }, mesDe(this.store.hoje()))).reduce((s, a) => s + a.valor, 0)) },
     ];
   });
 

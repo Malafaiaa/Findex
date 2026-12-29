@@ -1,7 +1,7 @@
 import { HttpClient, HttpErrorResponse } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { CartaoDoBanco } from './bancos';
-import { Ajustes, Assinatura, Cartao, Categoria, Compra, Estado, Mes, Renda, TotalBanco, Viagem } from './modelos';
+import { Ajustes, Assinatura, Cartao, Categoria, Compra, Estado, Mes, Orcamento, Recebimento, Renda, TotalBanco, Viagem } from './modelos';
 
 export interface Usuario { id: string; nome: string; email: string }
 /** A senha está certa, mas falta o código enviado por e-mail. */
@@ -41,6 +41,9 @@ export class ApiService {
   removerRenda = (id: string) => this.http.delete<EstadoSalvo>(`/api/rendas/${id}`);
   salvarViagem = (v: Viagem) => this.http.put<EstadoSalvo>(`/api/viagens/${v.id}`, v);
   removerViagem = (id: string) => this.http.delete<EstadoSalvo>(`/api/viagens/${id}`);
+  salvarOrcamento = (o: Orcamento) => this.http.put<EstadoSalvo>('/api/orcamentos', o);
+  salvarRecebimento = (r: Recebimento) => this.http.put<EstadoSalvo>(`/api/recebimentos/${r.id}`, r);
+  removerRecebimento = (id: string) => this.http.delete<EstadoSalvo>(`/api/recebimentos/${id}`);
   salvarCategoria = (c: Categoria) => this.http.put<EstadoSalvo>(`/api/categorias/${c.id}`, c);
   removerCategoria = (id: string) => this.http.delete<EstadoSalvo>(`/api/categorias/${id}`);
   salvarAjustes = (ajustes: Ajustes, cartoes: Cartao[]) => this.http.put<EstadoSalvo>('/api/ajustes', { ajustes, cartoes });
