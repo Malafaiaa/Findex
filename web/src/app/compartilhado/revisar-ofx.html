@@ -1,0 +1,100 @@
+<dialog #janela aria-labelledby="titulo-ofx">
+  <div class="topo">
+    <h2 id="titulo-ofx">Conferir fatura do banco</h2>
+    <button type="button" class="icone" aria-label="Fechar" (click)="fechar()"><svg lucideIcon="x" aria-hidden="true"></svg></button>
+  </div>
+  @if (revisao(); as r) { @if (fatura(); as f) {
+    <div class="corpo">
+      <div class="campos">
+        <label>Cartão
+          <select [value]="cartaoId()" (change)="cartaoId.set($any($event.target).value)">
+            @for (c of store.cartoes(); track c.id) { <option [value]="c.id" [selected]="c.id === cartaoId()">{{ c.nome }}</option> }
+          </select>
+        </label>
+        @if (banco()) {
+          <label>Fatura
+            <select (change)="mes.set($any($event.target).value)">
+              @for (m of meses(); track m) { <option [value]="m" [selected]="m === mes()">{{ m | mes }}</option> }
+            </select>
+          </label>
+        }
+        <div class="total"><span>{{ f.oficial ? 'Total no banco, ' + (r.mes | mes) : 'Soma das cobranças' }}</span><b>{{ f.total | currency }}</b></div>
+      </div>
+      @if (!f.oficial) { <p class="dica aberta">Fatura aberta: o banco não envia o total, só as cobranças. Compare a soma com o app dele antes de confirmar.</p> }
+      @if (!f.itens.length) { <p class="aberta">O banco não enviou nenhuma compra desta fatura.</p> }
+
+      @if (r.certas) {
+        <p class="certas"><svg lucideIcon="circle-check" aria-hidden="true"></svg> {{ r.certas === 1 ? '1 cobrança já está certa' : r.certas + ' cobranças já estão certas' }} no app.</p>
+      }
+      @if (!f.fecha) { <p class="ruim" role="alert">As cobranças recebidas não somam o total da fatura. Confira no app do banco.</p> }
+
+      @if (r.novas.length) {
+        <h3>Falta lançar ({{ r.novas.length }})</h3>
+        <ul>
+          @for (c of r.novas; track c.id) {
+            <li class="nova">
+              <input type="checkbox" [checked]="!fora().has(c.id)" (change)="marcar(c.id, $any($event.target).checked)" [attr.aria-label]="'Lançar ' + c.descricao" />
+              <div class="cresce">
+                <input type="text" maxlength="80" [value]="c.descricao" (input)="editar(c.id, 'descricao', $any($event.target).value)" [attr.aria-label]="'Nome de ' + c.descricao" />
+                <select (change)="editar(c.id, 'categoria', $any($event.target).value)" [attr.aria-label]="'Categoria de ' + c.descricao">
+                  @for (x of store.categorias(); track x) { <option [value]="x" [selected]="x === c.categoria">{{ x }}</option> }
+                </select>
+                <small>{{ c.dataCompra ? (c.dataCompra | date: 'dd/MM/yyyy') : 'Sem a data da compra' }}@if (c.parcelas > 1) {, 1ª fatura em {{ c.primeiraFatura | mes }} }</small>
+              </div>
+              <b>{{ c.parcelas > 1 ? c.parcelas + 'x ' : '' }}{{ c.valorParcela | currency }}</b>
+            </li>
+          }
+        </ul>
+      }
+
+      @if (r.correcoes.length) {
+        <h3>Corrigir ({{ r.correcoes.length }})</h3>
+        <ul>
+          @for (c of r.correcoes; track c.id) {
+            <li>
+              <label class="marcar">
+                <input type="checkbox" [checked]="!fora().has(c.id)" (change)="marcar(c.id, $any($event.target).checked)" />
+                <span>{{ c.nome }}<small>{{ c.motivo }}.</small></span>
+              </label>
+            </li>
+          }
+        </ul>
+      }
+
+      @if (r.sobram.length) {
+        <h3>No FinDex, mas não no banco ({{ r.sobram.length }})</h3>
+        <p class="dica">Pode ser compra que o banco ainda não enviou, assinatura ainda não cobrada ou engano. Nada aqui é apagado.</p>
+        <ul>
+          @for (s of r.sobram; track s.id) {
+            <li><span class="cresce">{{ s.nome }} @if (s.repetida) { <span class="tag">parece repetida</span> }</span><b>{{ s.valor | currency }}</b></li>
+          }
+        </ul>
+      }
+
+      @if (f.creditos.length) {
+        <h3>Estornos e descontos</h3>
+        <p class="dica">O FinDex não lança valor negativo. Ajuste a compra original, se precisar.</p>
+        <ul>@for (c of f.creditos; track $index) { <li><span class="cresce">{{ c.nome }}</span><b>{{ c.valor | currency }}</b></li> }</ul>
+      }
+    </div>
+
+    <div class="rodape">
+      @if (depois(); as d) {
+        <p>No app fica <b>{{ d.valor | currency }}</b>.
+          @switch (d.situacao) {
+            @case ('bate') { <span class="bom">{{ f.oficial ? 'Bate com o banco.' : 'Igual à soma das cobranças.' }}</span> }
+            @case ('arredondamento') { <span class="bom">Igual ao banco, com {{ -d.diferenca | currency }} de arredondamento das parcelas.</span> }
+            @case ('falta') { <span class="ruim">Faltam {{ -d.diferenca | currency }}.</span> }
+            @case ('sobra') { <span class="diferente">São {{ d.diferenca | currency }} a mais que no banco.</span> }
+          }
+        </p>
+      }
+      <div class="acoes">
+        <button type="button" class="botao" [disabled]="salvando()" (click)="confirmar()" [hidden]="!quantas() && !f.oficial">
+          {{ salvando() ? 'Aguarde...' : quantas() ? 'Confirmar ' + quantas() + (quantas() === 1 ? ' mudança' : ' mudanças') : 'Salvar total do banco' }}
+        </button>
+        <button type="button" class="botao leve" (click)="fechar()">{{ quantas() || f.oficial ? 'Cancelar' : 'Fechar' }}</button>
+      </div>
+    </div>
+  } }
+</dialog>

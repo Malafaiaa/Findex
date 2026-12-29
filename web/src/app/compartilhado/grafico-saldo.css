@@ -1,0 +1,16 @@
+.caixa { touch-action: pan-y; cursor: crosshair; padding: 0 4px; }
+svg { display: block; max-width: 100%; }
+.mes { stroke: rgb(var(--veu) / .1); }
+text { font-size: 13px; fill: var(--texto-2); }
+.area { fill: url(#fundo-saldo); }
+.saldo { fill: none; stroke: var(--traco); stroke-width: 2.5; stroke-linejoin: round; }
+.saldo.ruim { stroke: var(--ruim); }
+.meta { stroke: var(--meta); stroke-width: 1.5; stroke-dasharray: 6 6; }
+.nome-meta { fill: var(--meta); font-weight: 600; }
+.guia { stroke: var(--texto); stroke-opacity: .3; }
+circle { fill: var(--traco); stroke: var(--painel); stroke-width: 3; }
+circle.ruim { fill: var(--ruim); }
+.leitura { min-height: 4.6em; padding: 8px 20px 18px; display: flex; flex-wrap: wrap; align-content: start; column-gap: 14px; }
+.leitura span { color: var(--texto-2); }
+@media (min-width: 700px) { .leitura { min-height: 0; } }
+stop { stop-color: var(--acento); }

@@ -1,0 +1,14 @@
+{
+  "name": "findex",
+  "private": true,
+  "type": "module",
+  "engines": { "node": ">=22.22.3" },
+  "workspaces": ["api", "web"],
+  "scripts": {
+    "start": "concurrently -k -n api,web -c magenta,cyan \"npm run dev -w api\" \"npm start -w web\"",
+    "build": "npm run build -w web",
+    "test": "npm test -w api && npm test -w web -- --watch=false",
+    "producao": "npm run producao -w api"
+  },
+  "devDependencies": { "concurrently": "^10.1.0" }
+}

@@ -1,0 +1,9 @@
+h1 { padding-bottom: .06em; }
+.resposta { font-size: 1.6rem; font-weight: 750; letter-spacing: -.025em; margin-bottom: 16px; }
+.opcoes { display: grid; gap: 14px; }
+article { padding: 18px 20px; }
+.cabeca { display: flex; justify-content: space-between; gap: 12px; font-size: 1.08rem; }
+h3 { display: flex; align-items: center; gap: 10px; font-size: inherit; }
+h3 i { width: 12px; height: 12px; border-radius: 4px; background: var(--c); }
+article ul { margin: 10px 0 16px; padding: 0; list-style: none; display: grid; gap: 4px; color: var(--texto-suave); }
+article li.ruim { color: var(--ruim); }

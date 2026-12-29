@@ -1,0 +1,16 @@
+node_modules/
+dist/
+.angular/
+coverage/
+
+# Segredos e dados pessoais: nunca suba para o GitHub
+.env
+.env.*
+!.env.example
+api/.dados/
+*.backup.json
+meus-dados*.json
+findex-*.json
+
+.DS_Store
+*.log

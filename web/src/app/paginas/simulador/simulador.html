@@ -1,0 +1,56 @@
+<div class="titulo-pagina">
+  <div>
+  <h1>Posso <span class="degrade">comprar?</span></h1>
+  <p class="sub">Coloque o preço e as parcelas. A resposta considera suas faturas, assinaturas, salário, vale e compras previstas.</p>
+  </div>
+</div>
+
+<div class="duas">
+  <form class="painel" [formGroup]="form">
+    <label>O que é (opcional)<input formControlName="descricao" autocomplete="off" /></label>
+    <div class="campos">
+      <label>Preço à vista
+        <input type="number" inputmode="decimal" step="0.01" min="0.01" placeholder="0,00" formControlName="preco" />
+      </label>
+      <label>Parcelas
+        <input type="number" inputmode="numeric" min="1" max="48" formControlName="parcelas" />
+        @if (form.controls.parcelas.invalid) { <small class="ruim">Use de 1 a 48.</small> }
+      </label>
+    </div>
+    <label>Valor de cada parcela
+      <input type="number" inputmode="decimal" step="0.01" min="0.01" placeholder="0,00" formControlName="valorParcela" />
+      <small>Preencha se a loja cobra juros. Vazio, o app divide o preço à vista.</small>
+    </label>
+    <label>Quando vai comprar <input type="date" formControlName="data" /></label>
+  </form>
+
+  <section aria-live="polite">
+    @if (resposta(); as r) {
+      <h2 class="resposta" [class.bom]="r.pode" [class.ruim]="!r.pode">{{ r.texto }}</h2>
+      <div class="opcoes">
+        @for (o of opcoes(); track o.cartao.id) {
+          <article class="painel" [style.--c]="o.cartao.cor">
+            <div class="cabeca">
+              <h3><i></i>{{ o.cartao.nome }}</h3>
+              <strong>{{ o.compra.parcelas }}x {{ o.compra.valorParcela | currency }}</strong>
+            </div>
+            <ul>
+              <li>1ª parcela na fatura de {{ o.compra.primeiraFatura | mes }}, dia {{ o.cartao.diaVencimento }}</li>
+              @if (o.menor) {
+                <li [class.ruim]="o.folga < 0">
+                  Menor saldo: {{ o.menor.saldo | currency }} em {{ o.menor.data | diaExtenso }},
+                  @if (o.folga >= 0) { {{ o.folga | currency }} acima da meta } @else { {{ -o.folga | currency }} abaixo da meta }
+                </li>
+              }
+              @if (o.juros > 0) { <li class="ruim">Juros: {{ o.juros | currency }}, total de {{ o.total | currency }}</li> }
+              @if (!o.cabeNoLimite) { <li class="ruim">Não cabe: hoje há {{ o.limiteLivre | currency }} de limite livre</li> }
+            </ul>
+            <button type="button" class="botao leve" (click)="guardar(o.compra)">Guardar como prevista</button>
+          </article>
+        }
+      </div>
+    } @else {
+      <div class="painel vazio">{{ guardada() || 'Preencha o preço à vista para comparar seus cartões.' }}</div>
+    }
+  </section>
+</div>

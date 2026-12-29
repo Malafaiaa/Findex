@@ -1,0 +1,77 @@
+<div class="titulo-pagina">
+  <div>
+    <h1>Temas</h1>
+    <p class="sub">Clique em um tema para usar. A escolha vale para este aparelho.</p>
+  </div>
+  <button type="button" class="botao" (click)="abrir()"><svg lucideIcon="plus" aria-hidden="true"></svg> Criar tema</button>
+</div>
+
+@if (meus().length) {
+  <h2>Meus temas</h2>
+  <div class="grade">
+    @for (m of meus(); track m.id) {
+      <div class="cartao-tema">
+        <button type="button" class="tema" [attr.aria-pressed]="temas.atual() === m.id" (click)="temas.usar(m.id)">
+          <app-previa-tema [tema]="m.tema" />
+          <span class="nome">{{ m.receita.nome }} @if (temas.atual() === m.id) { <svg lucideIcon="circle-check" aria-hidden="true"></svg> }</span>
+        </button>
+        <div class="acoes">
+          @if (excluir()?.id === m.id) {
+            <span class="dica">Excluir?</span>
+            <button type="button" class="link ruim" (click)="confirmarExclusao(m)">Sim, excluir</button>
+            <button type="button" class="link" (click)="excluir.set(null)">Não</button>
+          } @else {
+            <button type="button" class="icone" [attr.aria-label]="'Editar ' + m.receita.nome" (click)="abrir(m)"><svg lucideIcon="pencil" aria-hidden="true"></svg></button>
+            <button type="button" class="icone" [attr.aria-label]="'Excluir ' + m.receita.nome" (click)="excluir.set(m)"><svg lucideIcon="trash" aria-hidden="true"></svg></button>
+          }
+        </div>
+      </div>
+    }
+  </div>
+  <h2>Prontos</h2>
+}
+<div class="grade">
+  @for (t of prontos; track t?.id) {
+    @let id = t?.id ?? 'original';
+    <button type="button" class="tema" [attr.aria-pressed]="temas.atual() === id" (click)="temas.usar(id)">
+      <app-previa-tema [tema]="t" />
+      <span class="nome">{{ t?.nome ?? 'Original' }} @if (temas.atual() === id) { <svg lucideIcon="circle-check" aria-hidden="true"></svg> }</span>
+    </button>
+  }
+</div>
+
+<dialog #janela aria-labelledby="titulo-tema">
+  <div class="topo">
+    <h2 id="titulo-tema">{{ editando() ? 'Editar tema' : 'Criar tema' }}</h2>
+    <button type="button" class="icone" aria-label="Fechar" (click)="janela.close()"><svg lucideIcon="x" aria-hidden="true"></svg></button>
+  </div>
+  <form [formGroup]="form" (ngSubmit)="salvar()">
+    <div class="moldura"><app-previa-tema [tema]="previa()" /></div>
+    <label>Nome
+      <input formControlName="nome" autocomplete="off" />
+      @if (form.controls.nome.touched && form.controls.nome.invalid) { <small class="ruim">Dê um nome de até 30 letras.</small> }
+    </label>
+    <div class="campos">
+      <label>Cor principal <input type="color" formControlName="principal" /></label>
+      <label>Cor dos botões <input type="color" formControlName="botoes" /></label>
+    </div>
+    <div class="campos">
+      <label>Fundo
+        <select formControlName="modo"><option value="claro">Claro</option><option value="escuro">Escuro</option></select>
+      </label>
+      <label>Estilo
+        <select formControlName="estilo">@for (e of estilos; track e.id) { <option [value]="e.id">{{ e.nome }}</option> }</select>
+      </label>
+      @if (previa().estilo === 'painel') {
+        <label>Desenho
+          <select formControlName="desenho">@for (d of desenhos; track d.id) { <option [value]="d.id">{{ d.nome }}</option> }</select>
+        </label>
+      }
+    </div>
+    <p class="dica">Os textos se ajustam sozinhos para continuarem fáceis de ler.</p>
+    <div class="acoes">
+      <button class="botao">Salvar e usar</button>
+      <button type="button" class="botao leve" (click)="janela.close()">Cancelar</button>
+    </div>
+  </form>
+</dialog>

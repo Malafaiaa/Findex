@@ -1,0 +1,95 @@
+import type { FastifyInstance } from 'fastify';
+import { z } from 'zod';
+import type { Banco } from '../banco/banco.ts';
+import { ajustesECartoes, assinatura, categoria, compra, estado, lote, mes, totalDoBanco } from '../esquemas.ts';
+import * as repo from '../financas.repo.ts';
+import type { Sessoes } from './conta.ts';
+
+const fatura = z.object({ cartaoId: z.string().max(64), mes });
+const comId = z.object({ id: z.string().max(64) });
+
+/** Toda alteração devolve os dados atualizados: o navegador mostra o que está no banco. */
+export async function rotasFinancas(app: FastifyInstance, { banco, sessoes }: { banco: Banco; sessoes: Sessoes }) {
+  app.decorateRequest('uid', '');
+  app.addHook('preHandler', async (req) => {
+    req.uid = (await sessoes.exigir(req)).id;
+  });
+
+  app.get('/dados', (req) => repo.lerEstado(banco, req.uid));
+  app.put('/dados', async (req) => {
+    await repo.substituirTudo(banco, req.uid, estado.parse(req.body));
+    return repo.lerEstado(banco, req.uid);
+  });
+
+  app.post('/compras/importar', async (req) => {
+    const { compras, tirar } = lote.parse(req.body);
+    await banco.transacao(async (c) => {
+      await c.query('delete from compras where usuario_id = $1 and id = any($2::text[])', [req.uid, tirar]);
+      // De trás para frente, para a lista ficar na ordem do arquivo.
+      for (const x of compras.toReversed()) await repo.salvarCompra(c, req.uid, x);
+    });
+    return repo.lerEstado(banco, req.uid);
+  });
+  app.put('/compras/:id', async (req) => {
+    const { id } = comId.parse(req.params);
+    await repo.salvarCompra(banco, req.uid, compra.parse({ ...(req.body as object), id }));
+    return repo.lerEstado(banco, req.uid);
+  });
+  app.delete('/compras/:id', async (req) => {
+    await banco.query('delete from compras where usuario_id = $1 and id = $2', [req.uid, comId.parse(req.params).id]);
+    return repo.lerEstado(banco, req.uid);
+  });
+
+  app.put('/assinaturas/:id', async (req) => {
+    const { id } = comId.parse(req.params);
+    await repo.salvarAssinatura(banco, req.uid, assinatura.parse({ ...(req.body as object), id }));
+    return repo.lerEstado(banco, req.uid);
+  });
+  app.delete('/assinaturas/:id', async (req) => {
+    await banco.query('delete from assinaturas where usuario_id = $1 and id = $2', [req.uid, comId.parse(req.params).id]);
+    return repo.lerEstado(banco, req.uid);
+  });
+
+  app.put('/categorias/:id', async (req) => {
+    const x = categoria.parse({ ...(req.body as object), id: comId.parse(req.params).id });
+    await banco.transacao((c) => repo.salvarCategoria(c, req.uid, x));
+    return repo.lerEstado(banco, req.uid);
+  });
+  app.delete('/categorias/:id', async (req) => {
+    const { id } = comId.parse(req.params);
+    await banco.transacao((c) => repo.removerCategoria(c, req.uid, id));
+    return repo.lerEstado(banco, req.uid);
+  });
+
+  app.put('/ajustes', async (req) => {
+    const { ajustes, cartoes } = ajustesECartoes.parse(req.body);
+    await repo.salvarAjustes(banco, req.uid, ajustes, cartoes);
+    return repo.lerEstado(banco, req.uid);
+  });
+
+  app.put('/faturas/:cartaoId/:mes/pagamento', async (req) => {
+    const f = fatura.parse(req.params);
+    await repo.pagarFatura(banco, req.uid, f.cartaoId, f.mes);
+    return repo.lerEstado(banco, req.uid);
+  });
+  app.delete('/faturas/:cartaoId/:mes/pagamento', async (req) => {
+    const f = fatura.parse(req.params);
+    await repo.desmarcarPagamento(banco, req.uid, f.cartaoId, f.mes);
+    return repo.lerEstado(banco, req.uid);
+  });
+
+  app.put('/faturas/:cartaoId/:mes/total-banco', async (req) => {
+    const f = fatura.parse(req.params);
+    await repo.salvarTotalBanco(banco, req.uid, { ...f, ...totalDoBanco.parse(req.body) });
+    return repo.lerEstado(banco, req.uid);
+  });
+  app.delete('/faturas/:cartaoId/:mes/total-banco', async (req) => {
+    const f = fatura.parse(req.params);
+    await banco.query('delete from totais_banco where usuario_id = $1 and cartao_id = $2 and mes = $3', [req.uid, f.cartaoId, f.mes]);
+    return repo.lerEstado(banco, req.uid);
+  });
+}
+
+declare module 'fastify' {
+  interface FastifyRequest { uid: string }
+}

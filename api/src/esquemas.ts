@@ -1,0 +1,70 @@
+import { z } from 'zod';
+
+const dinheiro = z.number().min(-9_999_999).max(9_999_999).transform((n) => Math.round(n * 100) / 100);
+const positivo = dinheiro.refine((n) => n >= 0, 'não pode ser negativo');
+const maiorQueZero = dinheiro.refine((n) => n > 0, 'precisa ser maior que zero');
+const diaDoMes = z.number().int().min(1).max(31);
+const id = z.string().regex(/^[\w-]{1,64}$/);
+const texto = (max: number) => z.string().trim().min(1).max(max);
+export const mes = z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/);
+
+export const cartao = z.object({
+  id, nome: texto(40), limite: positivo, diaFechamento: diaDoMes, diaVencimento: diaDoMes,
+  cor: z.string().regex(/^#[0-9a-f]{6}$/i),
+});
+export const compra = z.object({
+  id, descricao: texto(80), cartaoId: id, valorParcela: maiorQueZero, parcelas: z.number().int().min(1).max(48),
+  // Backups antigos não têm a data.
+  dataCompra: z.iso.date().nullable().default(null),
+  primeiraFatura: mes, categoria: texto(40), prevista: z.boolean(), ativa: z.boolean(),
+});
+export const categoria = z.object({
+  id, nome: texto(40), icone: z.string().regex(/^[a-z0-9-]{1,40}$/), cor: z.string().regex(/^#[0-9a-f]{6}$/i),
+});
+export const assinatura = z.object({
+  id, nome: texto(60), cartaoId: id, valor: maiorQueZero, diaCobranca: diaDoMes.nullable(),
+});
+export const ajustes = z.object({
+  saldo: dinheiro, dataSaldo: z.iso.date(), salario: positivo, vale: positivo, diaVale: diaDoMes, meta: positivo,
+});
+export const faturaPaga = z.object({ cartaoId: id, mes, valor: maiorQueZero, descontada: z.boolean() });
+
+/** Total que o banco mostra para a fatura. `dia` é quando a pessoa olhou. */
+export const totalDoBanco = z.object({ valor: positivo, dia: z.iso.date() });
+export const totalBanco = totalDoBanco.extend({ cartaoId: id, mes });
+
+export const estado = z.object({
+  cartoes: z.array(cartao).min(1).max(20),
+  compras: z.array(compra).max(3000),
+  assinaturas: z.array(assinatura).max(300),
+  ajustes,
+  faturasPagas: z.array(faturaPaga).max(1000).default([]),
+  categorias: z.array(categoria).max(100).default([]),
+  totaisBanco: z.array(totalBanco).max(1000).default([]),
+});
+/** Entram todas as compras ou nenhuma. `tirar` são ids que saem junto. */
+export const lote = z.object({ compras: z.array(compra).max(500), tirar: z.array(id).max(500).default([]) });
+export const ajustesECartoes = z.object({ ajustes, cartoes: z.array(cartao).min(1).max(20) });
+
+export const credenciais = z.object({
+  email: z.string().trim().toLowerCase().pipe(z.email().max(200)),
+  senha: z.string().min(1).max(200),
+});
+export const cadastro = credenciais.extend({
+  nome: texto(60),
+  senha: z.string().min(8, 'use pelo menos 8 caracteres').max(200),
+});
+/** Código de 6 números que chega por e-mail, junto com a senha (atual ou nova). */
+export const codigoComSenha = cadastro.omit({ nome: true }).extend({
+  codigo: z.string().trim().regex(/^\d{4,10}$/, 'use só os números do e-mail'),
+});
+
+export type Cartao = z.output<typeof cartao>;
+export type Compra = z.output<typeof compra>;
+export type Categoria = z.output<typeof categoria>;
+export type Assinatura = z.output<typeof assinatura>;
+export type Ajustes = z.output<typeof ajustes>;
+export type TotalBanco = z.output<typeof totalBanco>;
+export type Estado = z.output<typeof estado>;
+/** Conta nova ainda não tem ajustes nem cartões. */
+export type EstadoSalvo = Omit<Estado, 'ajustes'> & { ajustes: Ajustes | null };

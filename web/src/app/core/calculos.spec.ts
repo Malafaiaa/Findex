@@ -1,0 +1,87 @@
+import { describe, expect, it } from 'vitest';
+import { aPagar, faturaDaCompra, gastosPorCategoria, itensFatura, limiteUsado, menorSaldo, projetar, simular, valorFatura } from './calculos';
+import { DADOS_EXEMPLO as D } from './dados-exemplo';
+import { adiantarFimDeSemana, diaNoMes } from './datas';
+import { Compra, Estado } from './modelos';
+
+const cartao = (id: string) => D.cartoes.find((c) => c.id === id)!;
+const picpay = { ...cartao('azul'), diaFechamento: 29 };
+
+describe('datas', () => {
+  it('adianta pagamento de fim de semana para a sexta', () => {
+    expect(adiantarFimDeSemana('2027-01-31')).toBe('2027-01-29'); // domingo
+    expect(adiantarFimDeSemana('2027-05-15')).toBe('2027-05-14'); // sábado
+    expect(adiantarFimDeSemana('2027-01-15')).toBe('2027-01-15'); // sexta
+  });
+  it('não passa do último dia do mês', () => {
+    expect(diaNoMes('2027-02', 31)).toBe('2027-02-28');
+  });
+});
+
+describe('fatura em que a compra cai', () => {
+  it.each([
+    ['fecha 12, vence 19', cartao('roxo'), '2027-01-12', '2027-01'],
+    ['fecha 12, vence 19', cartao('roxo'), '2027-01-13', '2027-02'],
+    ['fecha 29, vence 5', picpay, '2026-12-29', '2027-01'],
+    ['fecha 29, vence 5', picpay, '2026-12-30', '2027-02'],
+    ['fecha 31, vence 5', cartao('azul'), '2027-02-28', '2027-03'],
+  ])('%s: compra em %3$s', (_nome, c, data, mes) => {
+    expect(faturaDaCompra(c, data)).toBe(mes);
+  });
+});
+
+describe('faturas e saldo', () => {
+  it('soma parcelas e assinaturas', () => {
+    expect(valorFatura(D, 'roxo', '2027-01')).toBe(429.9); // 300 + 39,90 + 90
+    expect(valorFatura(D, 'azul', '2027-01')).toBe(570.75); // 120,50 + 450,25
+    expect(valorFatura(D, 'azul', '2027-02')).toBe(720.5); // 120,50 + 600 previstos
+  });
+  it('conta no limite só o que já foi comprado', () => {
+    expect(limiteUsado(D, cartao('roxo'), '2026-12-27')).toBe(2829.9); // 9 x 300 + 129,90
+    expect(limiteUsado(D, cartao('azul'), '2026-12-27')).toBe(811.75); // 3 x 120,50 + 450,25
+  });
+  it('projeta o saldo na ordem certa', () => {
+    const janeiro = projetar(D).filter((e) => e.data <= '2027-01-31');
+    expect(janeiro.map((e) => [e.data, e.saldo])).toEqual([
+      ['2027-01-05', 1929.25], ['2027-01-15', 3129.25], ['2027-01-19', 2699.35], ['2027-01-29', 4499.35],
+    ]);
+    expect(menorSaldo(projetar(D))).toMatchObject({ data: '2027-01-05', saldo: 1929.25 });
+  });
+  it('numera a parcela do mês', () => {
+    expect(itensFatura(D, 'roxo', '2027-02').find((i) => i.nome === 'Notebook')?.detalhe).toBe('Parcela 3 de 10');
+  });
+  it('as categorias somam o total das faturas', () => {
+    const soma = gastosPorCategoria(D, '2027-01').reduce((s, c) => s + c.valor, 0);
+    expect(+soma.toFixed(2)).toBe(1000.65);
+  });
+});
+
+describe('pagamento de fatura', () => {
+  const pago: Estado = {
+    ...D,
+    ajustes: { ...D.ajustes, saldo: 2500 - 570.75 },
+    faturasPagas: [{ cartaoId: 'azul', mes: '2027-01', valor: 570.75, descontada: true }],
+  };
+  it('libera o limite e não muda o saldo final', () => {
+    expect(aPagar(pago, 'azul', '2027-01')).toBe(0);
+    expect(limiteUsado(pago, cartao('azul'), '2027-01-02')).toBe(241);
+    expect(projetar(pago).at(-1)!.saldo).toBe(projetar(D).at(-1)!.saldo);
+  });
+  it('cobra só o que entrou depois do pagamento', () => {
+    const nova: Compra = { ...D.compras[3], id: 'n', valorParcela: 30 };
+    expect(aPagar({ ...pago, compras: [...pago.compras, nova] }, 'azul', '2027-01')).toBe(30);
+  });
+});
+
+describe('simulador', () => {
+  const compra = (valorParcela: number, parcelas: number): Compra => ({
+    id: 'x', descricao: 'Teste', cartaoId: 'azul', valorParcela, parcelas,
+    primeiraFatura: '2027-01', categoria: 'Outros', prevista: true, ativa: true,
+  });
+  it('avisa quando a compra fura a meta', () => {
+    expect(simular(D, compra(500, 1), 500, '2026-12-27')).toMatchObject({ juros: 0, folga: -70.75, cabeNoLimite: true });
+  });
+  it('mostra os juros do parcelamento', () => {
+    expect(simular(D, compra(110, 5), 500, '2026-12-27').juros).toBe(50);
+  });
+});

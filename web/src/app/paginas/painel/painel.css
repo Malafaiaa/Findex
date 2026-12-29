@@ -1,0 +1,12 @@
+.indicadores { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 16px; margin-bottom: 20px; }
+.indicadores .painel { display: flex; align-items: center; gap: 14px; padding: 18px; }
+.indicadores small { display: block; color: var(--texto-2); font-size: .87rem; }
+.indicadores strong { font-size: 1.3rem; font-weight: 700; letter-spacing: -.02em; }
+.grade { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px; margin-top: 20px; }
+.troca-mes { display: flex; align-items: center; color: var(--texto-2); font-size: .92rem; }
+.troca-mes .icone { width: 36px; height: 36px; }
+.apagada { color: var(--texto-2); }
+.rodape { padding: 4px 20px 18px; }
+.mais { width: 100%; min-height: 48px; border: 0; border-top: 1px solid var(--linha); background: none; color: var(--link); font-weight: 550; }
+@media (max-width: 1000px) { .grade { grid-template-columns: minmax(0, 1fr); } .indicadores { grid-template-columns: 1fr 1fr; gap: 12px; } }
+@media (max-width: 480px) { .indicadores .painel { flex-direction: column; align-items: start; gap: 10px; padding: 14px; } .indicadores strong { font-size: 1.12rem; } .titulo-pagina .botao { width: 100%; } }

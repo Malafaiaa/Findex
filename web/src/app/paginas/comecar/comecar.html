@@ -1,0 +1,31 @@
+<div class="titulo-pagina"><div>
+  <h1>Oi, <span class="degrade">{{ nome }}</span></h1>
+  <p class="sub">Sua conta está pronta. Escolha com quais dados quer começar.</p>
+</div></div>
+
+<div class="opcoes" [attr.aria-busy]="enviando()">
+  @if (antigos; as a) {
+    <button type="button" class="painel destaque" [disabled]="enviando()" (click)="usarAntigos()">
+      <span class="selo"><svg lucideIcon="smartphone" aria-hidden="true"></svg></span>
+      <strong>Trazer os dados deste navegador</strong>
+      <span class="dica">{{ a.compras.length }} compras e {{ a.cartoes.length }} cartões da versão sem login. Eles passam para a sua conta.</span>
+    </button>
+  }
+  <button type="button" class="painel" [disabled]="enviando()" (click)="arquivo.click()">
+    <span class="selo"><svg lucideIcon="upload" aria-hidden="true"></svg></span>
+    <strong>Carregar um backup</strong>
+    <span class="dica">O arquivo .json baixado em Ajustes.</span>
+  </button>
+  <button type="button" class="painel" [disabled]="enviando()" (click)="usarExemplo()">
+    <span class="selo"><svg lucideIcon="layout-dashboard" aria-hidden="true"></svg></span>
+    <strong>Ver com dados de exemplo</strong>
+    <span class="dica">Números inventados, bons para conhecer o app.</span>
+  </button>
+  <button type="button" class="painel" [disabled]="enviando()" (click)="doZero()">
+    <span class="selo"><svg lucideIcon="plus" aria-hidden="true"></svg></span>
+    <strong>Começar do zero</strong>
+    <span class="dica">Você cadastra saldo, renda e cartões em Ajustes.</span>
+  </button>
+</div>
+<input #arquivo type="file" accept=".json,application/json" hidden (change)="carregar($event)" />
+@if (erro()) { <p class="ruim" role="alert">{{ erro() }}</p> }

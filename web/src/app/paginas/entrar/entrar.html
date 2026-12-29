@@ -1,0 +1,51 @@
+<section class="painel">
+  <p class="marca">Fin<span class="degrade">Dex</span></p>
+  @if (pedeCodigo()) {
+    <h1>Confirme seu e-mail</h1>
+    <p class="sub">Digite o código que chegou em {{ form.controls.email.value }}. Se não achar, olhe no spam.</p>
+    <form [formGroup]="form" (ngSubmit)="confirmar()">
+      <label>Código
+        <input class="codigo" formControlName="codigo" inputmode="numeric" autocomplete="one-time-code" maxlength="6" autofocus />
+      </label>
+      @if (erro()) { <p class="erro" role="alert">{{ erro() }}</p> }
+      @if (recado()) { <p class="recado" role="status">{{ recado() }}</p> }
+      <button class="botao" [disabled]="enviando()">{{ enviando() ? 'Aguarde...' : 'Confirmar e entrar' }}</button>
+    </form>
+    <div class="lado">
+      <button type="button" class="link" [disabled]="enviando()" (click)="reenviar()">Reenviar código</button>
+      <button type="button" class="link" (click)="voltar()">Voltar</button>
+    </div>
+  } @else {
+    <h1>{{ novo() ? 'Criar conta' : 'Entrar' }}</h1>
+    <p class="sub">{{ novo() ? 'Seus dados ficam na sua conta e abrem em qualquer aparelho.' : 'Veja suas faturas e a previsão do seu saldo.' }}</p>
+
+    @if (semServidor() && !erro()) {
+      <p class="erro" role="alert">Sem resposta do servidor. Veja se a API está no ar e tente de novo.</p>
+    }
+    @if (loginNoNeon()) {
+      <p class="erro" role="status">Seus dados foram apagados, mas o login ainda existe no Neon. Apague a pessoa na página Auth do projeto.</p>
+    }
+
+    <form [formGroup]="form" (ngSubmit)="enviar()">
+      @if (novo()) { <label>Nome <input formControlName="nome" autocomplete="name" maxlength="60" /></label> }
+      <label>E-mail <input type="email" formControlName="email" autocomplete="email" /></label>
+      <label>Senha
+        <span class="senha">
+          <input [type]="mostrar() ? 'text' : 'password'" formControlName="senha" [autocomplete]="novo() ? 'new-password' : 'current-password'" />
+          <button type="button" class="icone" [attr.aria-label]="mostrar() ? 'Esconder senha' : 'Mostrar senha'" (click)="mostrar.set(!mostrar())">
+            <svg [lucideIcon]="mostrar() ? 'eye-off' : 'eye'" aria-hidden="true"></svg>
+          </button>
+        </span>
+        @if (novo()) { <small>Pelo menos 8 caracteres.{{ opcoes()?.porEmail === false ? ' Guarde bem: não dá para recuperar por e-mail.' : '' }}</small> }
+      </label>
+      @if (erro()) { <p class="erro" role="alert">{{ erro() }}</p> }
+      <button class="botao" [disabled]="enviando()">{{ enviando() ? 'Aguarde...' : novo() ? 'Criar conta' : 'Entrar' }}</button>
+    </form>
+
+    @if (novo()) { <p class="troca">Já tem conta? <a routerLink="/entrar">Entrar</a></p> }
+    @else {
+      @if (opcoes()?.porEmail) { <p class="troca"><a routerLink="/esqueci-senha">Esqueci a senha</a></p> }
+      <p class="troca">Ainda não tem conta? <a routerLink="/cadastro">Criar conta</a></p>
+    }
+  }
+</section>

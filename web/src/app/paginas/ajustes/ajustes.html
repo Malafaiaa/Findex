@@ -1,0 +1,105 @@
+<div class="titulo-pagina">
+  <div>
+  <h1>Ajustes</h1>
+  <p class="sub">Atualize o saldo e a data sempre que quiser. A previsão recomeça a partir daquele dia.</p>
+  </div>
+</div>
+
+<form [formGroup]="form" (ngSubmit)="salvar()">
+  <section class="painel" formGroupName="ajustes">
+    <h2>Conta e renda</h2>
+    <div class="campos">
+      <label>Saldo na conta <input type="number" inputmode="decimal" step="0.01" formControlName="saldo" /></label>
+      <label>Saldo do dia <input type="date" formControlName="dataSaldo" /><small>Já com tudo o que caiu até esse dia</small></label>
+      <label>Meta mínima <input type="number" inputmode="decimal" step="0.01" min="0" formControlName="meta" /><small>Nunca deixar faltar</small></label>
+      <label>Salário <input type="number" inputmode="decimal" step="0.01" min="0" formControlName="salario" /><small>Último dia do mês</small></label>
+      <label>Vale <input type="number" inputmode="decimal" step="0.01" min="0" formControlName="vale" /></label>
+      <label>Dia do vale <input type="number" inputmode="numeric" min="1" max="31" formControlName="diaVale" /></label>
+    </div>
+    <p class="dica">Pagamento que cai no fim de semana é adiantado para a sexta.</p>
+  </section>
+
+  <section class="painel" formArrayName="cartoes">
+    <h2>Cartões</h2>
+    @for (c of form.controls.cartoes.controls; track $index) {
+      <fieldset [formGroupName]="$index">
+        <legend class="so-leitor">{{ c.controls.nome.value || 'Novo cartão' }}</legend>
+        <div class="campos cartao">
+          <label>Nome <input formControlName="nome" autocomplete="off" /></label>
+          <label>Limite <input type="number" inputmode="decimal" step="0.01" min="0" formControlName="limite" /></label>
+          <label>Fecha dia <input type="number" inputmode="numeric" min="1" max="31" formControlName="diaFechamento" /></label>
+          <label>Vence dia <input type="number" inputmode="numeric" min="1" max="31" formControlName="diaVencimento" /></label>
+          <label>Cor <input type="color" formControlName="cor" /></label>
+          <button type="button" class="icone" [disabled]="emUso(c.controls.id.value) || form.controls.cartoes.length === 1"
+            [title]="emUso(c.controls.id.value) ? 'Tem compras ou assinaturas' : 'Remover'" [attr.aria-label]="'Remover ' + c.controls.nome.value"
+            (click)="form.controls.cartoes.removeAt($index)"><svg lucideIcon="trash" aria-hidden="true"></svg></button>
+        </div>
+      </fieldset>
+    }
+    <div><button type="button" class="botao leve" (click)="adicionarCartao()"><svg lucideIcon="plus" aria-hidden="true"></svg> Adicionar cartão</button></div>
+    <p class="dica">Use 31 para "último dia do mês". Compras feitas no dia do fechamento ainda entram naquela fatura.</p>
+  </section>
+
+  <div class="acoes">
+    <button class="botao">Salvar ajustes</button>
+    @if (aviso(); as a) { <span role="status" [class.bom]="a.ok" [class.ruim]="!a.ok">{{ a.texto }}</span> }
+  </div>
+</form>
+
+<section class="backup">
+  <h2>Minhas categorias</h2>
+  @if (store.minhasCategorias().length) {
+    <div class="painel">
+      <ul class="lista">
+        @for (c of store.minhasCategorias(); track c.id) {
+          @let v = store.visual(c.nome);
+          <li>
+            <span class="selo" [style.--c]="v.cor"><svg [lucideIcon]="v.icone" aria-hidden="true"></svg></span>
+            @if (excluindo() === c.id) {
+              <span class="cresce">Excluir "{{ c.nome }}"? As compras dela vão para Outros.</span>
+              <button type="button" class="link ruim" (click)="excluirCategoria(c)">Excluir</button>
+              <button type="button" class="link" (click)="excluindo.set('')">Cancelar</button>
+            } @else {
+              <strong class="cresce">{{ c.nome }}</strong>
+              <button type="button" class="icone" [attr.aria-label]="'Editar ' + c.nome" (click)="formCategoria.abrir(c)"><svg lucideIcon="pencil" aria-hidden="true"></svg></button>
+              <button type="button" class="icone" [attr.aria-label]="'Excluir ' + c.nome" (click)="excluindo.set(c.id)"><svg lucideIcon="trash" aria-hidden="true"></svg></button>
+            }
+          </li>
+        }
+      </ul>
+    </div>
+  } @else {
+    <p class="sub">Crie as suas, como Pets ou Academia. Elas aparecem ao lançar uma compra e no gráfico.</p>
+  }
+  <div class="acoes">
+    <button type="button" class="botao leve" (click)="formCategoria.abrir()"><svg lucideIcon="plus" aria-hidden="true"></svg> Criar categoria</button>
+  </div>
+</section>
+<app-form-categoria #formCategoria />
+
+<section class="backup">
+  <h2>Backup</h2>
+  <p class="sub">Baixe uma cópia dos seus dados quando quiser. O arquivo não tem senha: guarde em lugar seguro.</p>
+  <div class="acoes">
+    <button type="button" class="botao leve" (click)="baixar()"><svg lucideIcon="download" aria-hidden="true"></svg> Baixar backup</button>
+    <button type="button" class="botao leve" (click)="arquivo.click()"><svg lucideIcon="upload" aria-hidden="true"></svg> Carregar backup</button>
+    <input #arquivo type="file" accept=".json,application/json" hidden (change)="carregar($event)" />
+  </div>
+</section>
+
+<section class="backup">
+  <h2>Sua conta</h2>
+  <p class="sub">{{ sessao.usuario()?.nome }}, {{ sessao.usuario()?.email }}</p>
+  <div class="acoes">
+    <button type="button" class="botao leve" (click)="sair()"><svg lucideIcon="log-out" aria-hidden="true"></svg> Sair</button>
+  </div>
+  <details>
+    <summary>Excluir minha conta</summary>
+    <form class="excluir" (submit)="$event.preventDefault(); excluirConta(senha.value)">
+      <p class="dica">Apaga a conta e todos os dados. Não dá para desfazer: baixe um backup antes.</p>
+      <label>Confirme sua senha <input #senha type="password" autocomplete="current-password" required /></label>
+      <div><button class="botao perigo">Excluir conta</button></div>
+    </form>
+  </details>
+  @if (erroConta()) { <p class="ruim" role="alert">{{ erroConta() }}</p> }
+</section>

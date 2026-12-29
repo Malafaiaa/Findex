@@ -1,0 +1,81 @@
+import { CurrencyPipe, DatePipe } from '@angular/common';
+import { Component, computed, inject, linkedSignal, signal } from '@angular/core';
+import { RouterLink } from '@angular/router';
+import { LucideDynamicIcon } from '@lucide/angular';
+import { centavos, gastosPorCategoria, valorFatura } from '../../core/calculos';
+import { diaNoMes, mesDe, somarMeses } from '../../core/datas';
+import { FinancasStore } from '../../core/financas.store';
+import { Compra } from '../../core/modelos';
+import { BarrasFaturas } from '../../compartilhado/barras-faturas';
+import { FormCompra } from '../../compartilhado/form-compra';
+import { GraficoSaldo } from '../../compartilhado/grafico-saldo';
+import { DiaExtensoPipe, MesPipe } from '../../compartilhado/mes.pipe';
+import { RoscaCategorias } from '../../compartilhado/rosca-categorias';
+
+@Component({
+  selector: 'app-painel',
+  imports: [
+    CurrencyPipe, DatePipe, RouterLink, LucideDynamicIcon, GraficoSaldo, RoscaCategorias, BarrasFaturas,
+    FormCompra, MesPipe, DiaExtensoPipe,
+  ],
+  templateUrl: './painel.html',
+  styleUrl: './painel.css',
+})
+export class Painel {
+  protected readonly store = inject(FinancasStore);
+  protected readonly periodos = [3, 6, 12];
+  protected readonly periodo = signal(3);
+  protected readonly verTudo = signal(false);
+
+  /** Primeiro mês com fatura a vencer depois da data do saldo. */
+  private readonly primeiroMes = computed(() => {
+    const { dataSaldo } = this.store.ajustes();
+    const mes = mesDe(dataSaldo);
+    return dataSaldo === diaNoMes(mes, 31) ? somarMeses(mes, 1) : mes;
+  });
+  protected readonly mesCategorias = linkedSignal(() => this.primeiroMes());
+
+  protected readonly fim = computed(() =>
+    diaNoMes(somarMeses(mesDe(this.store.ajustes().dataSaldo), this.periodo()), 31),
+  );
+  protected readonly visiveis = computed(() => this.store.eventos().filter((e) => e.data <= this.fim()));
+  protected readonly proximos = computed(() => (this.verTudo() ? this.visiveis() : this.visiveis().slice(0, 5)));
+
+  protected readonly folga = computed(() => {
+    const menor = this.store.menor();
+    return centavos((menor?.saldo ?? this.store.ajustes().saldo) - this.store.ajustes().meta);
+  });
+
+  protected readonly indicadores = computed(() => {
+    const cartoes = this.store.resumoCartoes();
+    const soma = (f: (r: (typeof cartoes)[number]) => number) => centavos(cartoes.reduce((s, r) => s + f(r), 0));
+    return [
+      { icone: 'wallet', nome: 'Saldo na conta', valor: this.store.ajustes().saldo },
+      { icone: 'receipt-text', nome: 'Próximas faturas', valor: soma((r) => r.fatura) },
+      { icone: 'credit-card', nome: 'Limite livre', valor: soma((r) => r.livre) },
+      { icone: 'repeat', nome: 'Assinaturas por mês', valor: centavos(this.store.assinaturas().reduce((s, a) => s + a.valor, 0)) },
+    ];
+  });
+
+  protected readonly categorias = computed(() => gastosPorCategoria(this.store.dados(), this.mesCategorias()));
+  protected readonly barras = computed(() =>
+    Array.from({ length: 6 }, (_, i) => {
+      const mes = somarMeses(this.primeiroMes(), i);
+      return {
+        mes,
+        valores: this.store.cartoes().map((cartao) => ({ cartao, valor: valorFatura(this.store.dados(), cartao.id, mes) })),
+      };
+    }),
+  );
+  protected readonly previstas = computed(() => this.store.compras().filter((c) => c.prevista));
+
+  protected cor(id?: string): string {
+    return this.store.cartoes().find((c) => c.id === id)?.cor ?? 'var(--bom)';
+  }
+  protected alternar(c: Compra): void {
+    this.store.salvarCompra({ ...c, ativa: !c.ativa });
+  }
+  protected mudarMes(n: number): void {
+    this.mesCategorias.update((m) => somarMeses(m, n));
+  }
+}

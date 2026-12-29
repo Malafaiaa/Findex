@@ -1,0 +1,28 @@
+@if (sessao.usuario() && !store.vazio()) {
+<header>
+  <div class="faixa">
+    <a class="marca" routerLink="/" aria-label="FinDex, início">Fin<span class="degrade">Dex</span></a>
+    <nav aria-label="Principal">
+      @for (t of telas; track t.rota) {
+        <a [routerLink]="t.rota" routerLinkActive="ativa" [routerLinkActiveOptions]="{ exact: t.exata }" ariaCurrentWhenActive="page">
+          <svg [lucideIcon]="t.icone" aria-hidden="true"></svg>
+          <span class="longo">{{ t.nome }}</span><span class="curto">{{ t.curto }}</span>
+        </a>
+      }
+    </nav>
+    <div class="direita">
+      <a class="icone nova" routerLink="/compras" [queryParams]="{ nova: 1 }" aria-label="Nova compra" title="Nova compra"><svg lucideIcon="plus" aria-hidden="true"></svg></a>
+      <a class="icone" routerLink="/temas" routerLinkActive="ativa" aria-label="Temas" title="Temas"><svg lucideIcon="palette" aria-hidden="true"></svg></a>
+      <a class="icone" routerLink="/ajustes" routerLinkActive="ativa" aria-label="Ajustes"><svg lucideIcon="settings" aria-hidden="true"></svg></a>
+    </div>
+  </div>
+</header>
+}
+<main><router-outlet /></main>
+@if (store.aviso(); as aviso) {
+  <div class="aviso" role="status">
+    <span>{{ aviso.texto }}</span>
+    @if (aviso.desfazer) { <button type="button" (click)="store.desfazer()"><svg lucideIcon="undo-2" aria-hidden="true"></svg> Desfazer</button> }
+    <button type="button" class="icone" aria-label="Fechar aviso" (click)="store.aviso.set(null)"><svg lucideIcon="x" aria-hidden="true"></svg></button>
+  </div>
+}

@@ -1,0 +1,7 @@
+.opcoes { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 16px; }
+.opcoes button { display: grid; justify-items: start; align-content: start; gap: 8px; padding: 22px; text-align: left; transition: border-color .15s; }
+.opcoes button:hover { border-color: var(--acento); }
+.opcoes button:disabled { opacity: .55; cursor: default; }
+.destaque { border-color: var(--acento); background: linear-gradient(140deg, color-mix(in srgb, var(--acento) 22%, var(--painel)), var(--painel) 75%); }
+.opcoes strong { margin-top: 6px; }
+p[role='alert'] { margin-top: 16px; }

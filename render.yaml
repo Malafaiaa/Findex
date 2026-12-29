@@ -1,0 +1,32 @@
+# Hospedagem no Render. Em https://dashboard.render.com: New > Blueprint > escolha este repositório.
+# Os itens com "sync: false" são segredos: o Render pergunta o valor e ele nunca vai para o GitHub.
+services:
+  - type: web
+    name: findex
+    runtime: node
+    plan: free
+    region: ohio # Perto do banco: o projeto do Neon está em us-east-2 (Ohio).
+    buildCommand: npm install --include=dev && npm run build
+    startCommand: npm run producao
+    healthCheckPath: /api/saude
+    envVars:
+      - key: NODE_VERSION
+        value: 22.24.0
+      - key: NODE_ENV
+        value: production
+      # Troque para "true" só enquanto alguém novo for criar a conta.
+      - key: PERMITIR_CADASTRO
+        value: "false"
+      - key: DATABASE_URL
+        sync: false
+      - key: NEON_AUTH_BASE_URL
+        sync: false
+      # Open Finance é opcional: ou as quatro, ou nenhuma.
+      - key: OPEN_FINANCE_EMAIL
+        sync: false
+      - key: PLUGGY_CLIENT_ID
+        sync: false
+      - key: PLUGGY_CLIENT_SECRET
+        sync: false
+      - key: PLUGGY_ITEM_IDS
+        sync: false

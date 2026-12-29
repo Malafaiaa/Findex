@@ -1,0 +1,28 @@
+.corpo { padding: 14px 24px 4px; max-height: 58dvh; overflow-y: auto; }
+.campos { align-items: end; }
+.campos select { padding-inline: 11px 4px; }
+.total { display: grid; gap: 6px; font-size: .92rem; font-weight: 500; }
+.total b { display: flex; align-items: center; height: 46px; font-size: 1.35rem; font-weight: 700; letter-spacing: -.02em; }
+.aberta { margin-top: 12px; }
+[hidden] { display: none; }
+.certas { display: flex; align-items: center; gap: 8px; margin-top: 14px; }
+.certas svg { color: var(--bom); }
+h3 { margin: 22px 0 4px; font-size: 1rem; }
+ul { list-style: none; margin: 0; padding: 0; }
+li { display: flex; align-items: center; gap: 12px; padding: 10px 0; border-bottom: 1px solid var(--linha); }
+li:last-child { border-bottom: 0; }
+li b { margin-left: auto; white-space: nowrap; font-weight: 600; }
+.cresce { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+li small { display: block; color: var(--texto-2); font-weight: 400; font-size: .85rem; }
+.nova { align-items: start; }
+.nova > input, .nova > b { margin-top: 9px; }
+.nova .cresce { display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr); gap: 6px 8px; }
+.nova .cresce input, .nova .cresce select { height: 40px; }
+.nova small { grid-column: 1 / -1; }
+.rodape { display: grid; gap: 14px; padding: 16px 24px 24px; border-top: 1px solid var(--linha); }
+.diferente { color: var(--meta); }
+@media (max-width: 520px) {
+  .corpo, .rodape { padding-inline: 16px; }
+  .nova .cresce { grid-template-columns: minmax(0, 1fr); }
+  .rodape .botao { flex: 1; }
+}

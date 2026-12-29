@@ -1,0 +1,13 @@
+form section { padding: 22px; display: grid; gap: 16px; }
+fieldset { border: 0; margin: 0; padding: 0; min-width: 0; }
+legend { font-weight: 650; padding: 0; margin-bottom: 8px; }
+.backup { margin-top: 40px; display: grid; gap: 12px; }
+.campos.cartao { grid-template-columns: minmax(130px, 2fr) repeat(3, minmax(90px, 1fr)) 64px 40px; align-items: end; }
+input[type='color'] { padding: 5px; }
+.cartao .icone { margin-bottom: 3px; }
+summary { cursor: pointer; color: var(--texto-2); padding: 8px 0; }
+.excluir { max-width: 380px; margin-top: 8px; }
+.perigo { background: #be123c; color: #fff; } .perigo:hover { background: #9f1239; }
+@media (max-width: 760px) { .campos.cartao { grid-template-columns: 1fr 1fr; } .cartao label:first-child { grid-column: 1 / -1; } .cartao .icone { justify-self: end; } }
+.link { min-height: 40px; padding: 0 4px; border: 0; background: none; color: var(--link); font-weight: 550; }
+.link.ruim { color: var(--ruim); }

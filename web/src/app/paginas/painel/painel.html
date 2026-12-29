@@ -1,0 +1,93 @@
+<div class="titulo-pagina">
+  <div>
+    @if (folga() >= 0) {
+      <h1>Sobram <span class="degrade">{{ folga() | currency }}</span><br />acima da sua meta</h1>
+    } @else {
+      <h1>Faltam <span class="ruim">{{ -folga() | currency }}</span><br />para a sua meta</h1>
+    }
+    @if (store.menor(); as menor) {
+      <p class="sub">No dia mais apertado, {{ menor.data | diaExtenso }}, a conta fica com {{ menor.saldo | currency }}. Sua meta é {{ store.ajustes().meta | currency }}.</p>
+    }
+  </div>
+  <button type="button" class="botao" (click)="formulario.abrir()"><svg lucideIcon="plus" aria-hidden="true"></svg> Nova compra</button>
+</div>
+
+<div class="indicadores">
+  @for (i of indicadores(); track i.nome) {
+    <div class="painel">
+      <span class="selo"><svg [lucideIcon]="i.icone" aria-hidden="true"></svg></span>
+      <div><small>{{ i.nome }}</small><strong>{{ i.valor | currency }}</strong></div>
+    </div>
+  }
+</div>
+
+<section class="painel" aria-label="Previsão de saldo">
+  <div class="cabeca-painel">
+    <h2><svg lucideIcon="trending-down" aria-hidden="true"></svg> Saldo previsto</h2>
+    <div class="chips" role="group" aria-label="Período">
+      @for (p of periodos; track p) {
+        <button type="button" class="chip" [attr.aria-pressed]="periodo() === p" (click)="periodo.set(p)">{{ p }} meses</button>
+      }
+    </div>
+  </div>
+  <app-grafico-saldo
+    [eventos]="visiveis()" [inicio]="store.ajustes().dataSaldo" [saldoInicial]="store.ajustes().saldo"
+    [meta]="store.ajustes().meta" [fim]="fim()" />
+</section>
+
+<div class="grade">
+  <section class="painel">
+    <div class="cabeca-painel">
+      <h2><svg lucideIcon="chart-pie" aria-hidden="true"></svg> Categorias</h2>
+      <div class="troca-mes">
+        <button type="button" class="icone" aria-label="Mês anterior" (click)="mudarMes(-1)"><svg lucideIcon="chevron-left" aria-hidden="true"></svg></button>
+        <span aria-live="polite">{{ mesCategorias() | mes }}</span>
+        <button type="button" class="icone" aria-label="Próximo mês" (click)="mudarMes(1)"><svg lucideIcon="chevron-right" aria-hidden="true"></svg></button>
+      </div>
+    </div>
+    @if (categorias().length) { <app-rosca-categorias [dados]="categorias()" /> } @else { <p class="vazio">Nenhum gasto neste mês.</p> }
+  </section>
+
+  <section class="painel">
+    <div class="cabeca-painel"><h2><svg lucideIcon="chart-column" aria-hidden="true"></svg> Faturas por mês</h2><a routerLink="/faturas">Ver faturas</a></div>
+    <app-barras-faturas [meses]="barras()" />
+  </section>
+
+  <section class="painel">
+    <div class="cabeca-painel"><h2><svg lucideIcon="target" aria-hidden="true"></svg> Compras previstas</h2><a routerLink="/posso-comprar">Simular compra</a></div>
+    <ul class="lista">
+      @for (c of previstas(); track c.id) {
+        <li [class.apagada]="!c.ativa">
+          <label class="marcar cresce">
+            <input type="checkbox" [checked]="c.ativa" (change)="alternar(c)" />
+            <span>{{ c.descricao }}<br /><small>{{ store.nomeCartao(c.cartaoId) }}, {{ c.primeiraFatura | mes }}</small></span>
+          </label>
+          <span class="valor">{{ c.parcelas > 1 ? c.parcelas + 'x ' : '' }}{{ c.valorParcela | currency }}</span>
+        </li>
+      } @empty {
+        <li class="vazio cresce">Nada planejado. Simule uma compra e guarde aqui.</li>
+      }
+    </ul>
+    <p class="dica rodape">Desmarque para ver a previsão sem aquele gasto.</p>
+  </section>
+
+  <section class="painel">
+    <div class="cabeca-painel"><h2><svg lucideIcon="calendar-clock" aria-hidden="true"></svg> Próximos dias</h2></div>
+    <ul class="lista">
+      @for (e of proximos(); track $index) {
+        <li>
+          <span class="selo" [style.--c]="cor(e.cartaoId)"><svg [lucideIcon]="e.cartaoId ? 'credit-card' : 'arrow-down-left'" aria-hidden="true"></svg></span>
+          <div class="cresce"><strong>{{ e.descricao }}</strong><div class="dica">{{ e.data | date: 'dd/MM/yyyy' }}</div></div>
+          <span class="valor">
+            <span [class.bom]="e.valor > 0">{{ e.valor > 0 ? '+' : '−' }} {{ (e.valor < 0 ? -e.valor : e.valor) | currency }}</span><br />
+            <small [class.ruim]="e.saldo < store.ajustes().meta">saldo {{ e.saldo | currency }}</small>
+          </span>
+        </li>
+      }
+    </ul>
+    @if (visiveis().length > 5) {
+      <button type="button" class="mais" (click)="verTudo.set(!verTudo())">{{ verTudo() ? 'Mostrar menos' : 'Mostrar os ' + visiveis().length }}</button>
+    }
+  </section>
+</div>
+<app-form-compra #formulario />

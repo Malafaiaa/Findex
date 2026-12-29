@@ -1,0 +1,54 @@
+<div class="titulo-pagina">
+  <div>
+  <h1><span class="degrade">{{ total() | currency }}</span><br />por mês em assinaturas</h1>
+  <p class="sub">São {{ total() * 12 | currency }} por ano. Elas entram em todas as faturas do cartão escolhido.</p>
+  </div>
+</div>
+
+<div class="duas">
+  <form class="painel" [formGroup]="form" (ngSubmit)="salvar()">
+    <h2>{{ editando() ? 'Editar assinatura' : 'Nova assinatura' }}</h2>
+    <label>Nome
+      <input id="nome" formControlName="nome" autocomplete="off" />
+      @if (form.controls.nome.touched && form.controls.nome.invalid) { <small class="ruim">Escreva o nome da assinatura.</small> }
+    </label>
+    <label>Cartão
+      <select formControlName="cartaoId">
+        @for (c of store.cartoes(); track c.id) { <option [value]="c.id">{{ c.nome }}</option> }
+      </select>
+    </label>
+    <div class="campos">
+      <label>Valor por mês
+        <input type="number" inputmode="decimal" step="0.01" min="0.01" placeholder="0,00" formControlName="valor" />
+        @if (form.controls.valor.touched && form.controls.valor.invalid) { <small class="ruim">Informe um valor maior que zero.</small> }
+      </label>
+      <label>Dia da cobrança
+        <input type="number" inputmode="numeric" min="1" max="31" formControlName="diaCobranca" />
+        <small>Opcional</small>
+      </label>
+    </div>
+    <div class="acoes">
+      <button class="botao">{{ editando() ? 'Salvar alterações' : 'Adicionar assinatura' }}</button>
+      @if (editando()) { <button type="button" class="botao leve" (click)="limpar()">Cancelar</button> }
+    </div>
+  </form>
+
+  <section class="painel">
+    <ul class="lista">
+      @for (a of store.assinaturas(); track a.id) {
+        <li>
+          <span class="selo" [style.--c]="cor(a.cartaoId)"><svg lucideIcon="repeat" aria-hidden="true"></svg></span>
+          <div class="cresce">
+            <strong>{{ a.nome }}</strong>
+            <div class="dica">{{ store.nomeCartao(a.cartaoId) }}{{ a.diaCobranca ? ', todo dia ' + a.diaCobranca : '' }}</div>
+          </div>
+          <span class="valor">{{ a.valor | currency }}<br /><small>{{ a.valor * 12 | currency }} por ano</small></span>
+          <button type="button" class="icone" [attr.aria-label]="'Editar ' + a.nome" (click)="editar(a)"><svg lucideIcon="pencil" aria-hidden="true"></svg></button>
+          <button type="button" class="icone" [attr.aria-label]="'Excluir ' + a.nome" (click)="excluir(a)"><svg lucideIcon="trash" aria-hidden="true"></svg></button>
+        </li>
+      } @empty {
+        <li class="vazio">Nenhuma assinatura. Adicione a primeira pelo formulário.</li>
+      }
+    </ul>
+  </section>
+</div>

@@ -1,0 +1,58 @@
+<dialog #janela aria-labelledby="titulo-compra">
+  <div class="topo">
+    <h2 id="titulo-compra">{{ editando() ? 'Editar compra' : 'Nova compra' }}</h2>
+    <button type="button" class="icone" aria-label="Fechar" (click)="fechar()"><svg lucideIcon="x" aria-hidden="true"></svg></button>
+  </div>
+  <form [formGroup]="form" (ngSubmit)="salvar()">
+    <label>O que você comprou
+      <input formControlName="descricao" autocomplete="off" autofocus />
+      @if (form.controls.descricao.touched && form.controls.descricao.invalid) { <small class="ruim">Escreva o nome da compra.</small> }
+    </label>
+    <div class="campos">
+      <label>Cartão
+        <select formControlName="cartaoId">
+          @for (c of store.cartoes(); track c.id) { <option [value]="c.id">{{ c.nome }}</option> }
+        </select>
+      </label>
+      <label>Data da compra
+        <input type="date" min="2000-01-01" formControlName="data" />
+        @if (editando() && !editando()?.dataCompra) { <small>Esta compra foi salva sem a data. Preencha uma vez e ela fica guardada.</small> }
+      </label>
+    </div>
+    <div class="campos">
+      <label>Valor da parcela
+        <input type="number" inputmode="decimal" step="0.01" min="0.01" placeholder="0,00" formControlName="valorParcela" />
+        @if (form.controls.valorParcela.touched && form.controls.valorParcela.invalid) { <small class="ruim">Informe um valor maior que zero.</small> }
+      </label>
+      <label>Parcelas
+        <input type="number" inputmode="numeric" min="1" max="48" formControlName="parcelas" />
+        @if (form.controls.parcelas.invalid) { <small class="ruim">Use de 1 a 48.</small> }
+      </label>
+    </div>
+    <div class="campos">
+      <label>1ª fatura
+        <select formControlName="primeiraFatura">
+          @for (m of meses(); track m.valor) { <option [value]="m.valor">{{ m.nome }}</option> }
+        </select>
+        <small>Calculada pela data e pelo cartão</small>
+      </label>
+      <div class="com-link">
+        <label>Categoria
+        <select formControlName="categoria" (change)="escolheuCategoria = true">
+          @for (c of store.categorias(); track c) { <option [value]="c">{{ c }}</option> }
+        </select>
+        </label>
+        <button type="button" class="link" (click)="novaCategoria.abrir()"><svg lucideIcon="plus" aria-hidden="true"></svg> Criar categoria</button>
+      </div>
+    </div>
+    <label class="marcar"><input type="checkbox" formControlName="prevista" /> Ainda não comprei, é só previsão</label>
+    @if (iguais(); as i) { @if (i.length) {
+      <p class="repetida" role="status">{{ i.length === 1 ? 'Já existe uma compra igual' : 'Já existem ' + i.length + ' compras iguais' }} nesse dia, no {{ store.nomeCartao(i[0].cartaoId) }}. Se foram duas de verdade, pode salvar.</p>
+    } }
+    <div class="acoes">
+      <button class="botao">{{ editando() ? 'Salvar alterações' : iguais().length ? 'Adicionar mesmo assim' : 'Adicionar compra' }}</button>
+      <button type="button" class="botao leve" (click)="fechar()">Cancelar</button>
+    </div>
+  </form>
+</dialog>
+<app-form-categoria #novaCategoria (salva)="escolheuCategoria = true; form.controls.categoria.setValue($event)" />

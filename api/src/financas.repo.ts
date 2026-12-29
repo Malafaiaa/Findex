@@ -1,0 +1,199 @@
+import type { Banco, Conexao } from './banco/banco.ts';
+import { ErroHttp } from './erros.ts';
+import type { Ajustes, Assinatura, Cartao, Categoria, Compra, Estado, EstadoSalvo, TotalBanco } from './esquemas.ts';
+
+const centavos = (n: number) => Math.round(n * 100) / 100;
+
+/** O Postgres devolve numeric como texto, por isso os Number(). */
+export async function lerEstado(c: Conexao, uid: string): Promise<EstadoSalvo> {
+  // Uma de cada vez: dentro de uma transação só existe uma conexão.
+  const [a] = await c.query(
+    `select saldo, to_char(data_saldo, 'YYYY-MM-DD') as data_saldo, salario, vale, dia_vale, meta
+       from ajustes where usuario_id = $1`, [uid]);
+  const cartoes = await c.query('select * from cartoes where usuario_id = $1 order by ordem', [uid]);
+  const compras = await c.query(
+    `select *, to_char(data_compra, 'YYYY-MM-DD') as dia from compras where usuario_id = $1 order by ordem desc`, [uid]);
+  const assinaturas = await c.query('select * from assinaturas where usuario_id = $1 order by ordem desc', [uid]);
+  const pagas = await c.query('select * from faturas_pagas where usuario_id = $1 order by id', [uid]);
+  const categorias = await c.query('select id, nome, icone, cor from categorias where usuario_id = $1 order by ordem', [uid]);
+  const totais = await c.query(
+    `select cartao_id, mes, valor, to_char(informado_em, 'YYYY-MM-DD') as dia
+       from totais_banco where usuario_id = $1 order by mes, cartao_id`, [uid]);
+  return {
+    ajustes: a ? {
+      saldo: Number(a['saldo']), dataSaldo: a['data_saldo'], salario: Number(a['salario']),
+      vale: Number(a['vale']), diaVale: a['dia_vale'], meta: Number(a['meta']),
+    } : null,
+    cartoes: cartoes.map((x) => ({
+      id: x['id'], nome: x['nome'], limite: Number(x['limite']), diaFechamento: x['dia_fechamento'],
+      diaVencimento: x['dia_vencimento'], cor: x['cor'],
+    })),
+    compras: compras.map((x) => ({
+      id: x['id'], descricao: x['descricao'], cartaoId: x['cartao_id'], valorParcela: Number(x['valor_parcela']),
+      parcelas: x['parcelas'], dataCompra: x['dia'], primeiraFatura: x['primeira_fatura'], categoria: x['categoria'],
+      prevista: x['prevista'], ativa: x['ativa'],
+    })),
+    assinaturas: assinaturas.map((x) => ({
+      id: x['id'], nome: x['nome'], cartaoId: x['cartao_id'], valor: Number(x['valor']), diaCobranca: x['dia_cobranca'],
+    })),
+    faturasPagas: pagas.map((x) => ({
+      cartaoId: x['cartao_id'], mes: x['mes'], valor: Number(x['valor']), descontada: x['descontada'],
+    })),
+    categorias: categorias as Categoria[],
+    totaisBanco: totais.map((x) => ({ cartaoId: x['cartao_id'], mes: x['mes'], valor: Number(x['valor']), dia: x['dia'] })),
+  };
+}
+
+export async function salvarCompra(c: Conexao, uid: string, x: Compra): Promise<void> {
+  await c.query(
+    `insert into compras (usuario_id, id, descricao, cartao_id, valor_parcela, parcelas, primeira_fatura, categoria, prevista, ativa, data_compra)
+     values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)
+     on conflict (usuario_id, id) do update set
+       descricao = excluded.descricao, cartao_id = excluded.cartao_id, valor_parcela = excluded.valor_parcela,
+       parcelas = excluded.parcelas, primeira_fatura = excluded.primeira_fatura, categoria = excluded.categoria,
+       prevista = excluded.prevista, ativa = excluded.ativa, data_compra = excluded.data_compra`,
+    [uid, x.id, x.descricao, x.cartaoId, x.valorParcela, x.parcelas, x.primeiraFatura, x.categoria, x.prevista, x.ativa, x.dataCompra]);
+}
+
+export async function salvarTotalBanco(c: Conexao, uid: string, x: TotalBanco): Promise<void> {
+  await c.query(
+    `insert into totais_banco (usuario_id, cartao_id, mes, valor, informado_em) values ($1, $2, $3, $4, $5)
+     on conflict (usuario_id, cartao_id, mes) do update set valor = excluded.valor, informado_em = excluded.informado_em`,
+    [uid, x.cartaoId, x.mes, x.valor, x.dia]);
+}
+
+/** Mudar o nome muda também nas compras que usam a categoria. */
+export async function salvarCategoria(c: Conexao, uid: string, x: Categoria): Promise<void> {
+  const [antes] = await c.query('select nome from categorias where usuario_id = $1 and id = $2', [uid, x.id]);
+  await c.query(
+    `insert into categorias (usuario_id, id, nome, icone, cor) values ($1, $2, $3, $4, $5)
+     on conflict (usuario_id, id) do update set nome = excluded.nome, icone = excluded.icone, cor = excluded.cor`,
+    [uid, x.id, x.nome, x.icone, x.cor]);
+  if (antes && antes['nome'] !== x.nome) await trocarCategoria(c, uid, antes['nome'], x.nome);
+}
+
+/** As compras da categoria apagada vão para "Outros". */
+export async function removerCategoria(c: Conexao, uid: string, id: string): Promise<void> {
+  const [x] = await c.query('delete from categorias where usuario_id = $1 and id = $2 returning nome', [uid, id]);
+  if (x) await trocarCategoria(c, uid, x['nome'], 'Outros');
+}
+
+const trocarCategoria = (c: Conexao, uid: string, de: string, para: string) =>
+  c.query('update compras set categoria = $3 where usuario_id = $1 and categoria = $2', [uid, de, para]);
+
+export async function salvarAssinatura(c: Conexao, uid: string, x: Assinatura): Promise<void> {
+  await c.query(
+    `insert into assinaturas (usuario_id, id, nome, cartao_id, valor, dia_cobranca) values ($1, $2, $3, $4, $5, $6)
+     on conflict (usuario_id, id) do update set
+       nome = excluded.nome, cartao_id = excluded.cartao_id, valor = excluded.valor, dia_cobranca = excluded.dia_cobranca`,
+    [uid, x.id, x.nome, x.cartaoId, x.valor, x.diaCobranca]);
+}
+
+async function gravarAjustes(c: Conexao, uid: string, a: Ajustes): Promise<void> {
+  await c.query(
+    `insert into ajustes (usuario_id, saldo, data_saldo, salario, vale, dia_vale, meta) values ($1, $2, $3, $4, $5, $6, $7)
+     on conflict (usuario_id) do update set
+       saldo = excluded.saldo, data_saldo = excluded.data_saldo, salario = excluded.salario,
+       vale = excluded.vale, dia_vale = excluded.dia_vale, meta = excluded.meta`,
+    [uid, a.saldo, a.dataSaldo, a.salario, a.vale, a.diaVale, a.meta]);
+}
+
+async function gravarCartao(c: Conexao, uid: string, x: Cartao, ordem: number): Promise<void> {
+  await c.query(
+    `insert into cartoes (usuario_id, id, ordem, nome, limite, dia_fechamento, dia_vencimento, cor)
+     values ($1, $2, $3, $4, $5, $6, $7, $8)
+     on conflict (usuario_id, id) do update set
+       ordem = excluded.ordem, nome = excluded.nome, limite = excluded.limite, dia_fechamento = excluded.dia_fechamento,
+       dia_vencimento = excluded.dia_vencimento, cor = excluded.cor`,
+    [uid, x.id, ordem, x.nome, x.limite, x.diaFechamento, x.diaVencimento, x.cor]);
+}
+
+export async function salvarAjustes(b: Banco, uid: string, ajustes: Ajustes, cartoes: Cartao[]): Promise<void> {
+  await b.transacao(async (c) => {
+    const atual = await travar(c, uid);
+    const ficam = new Set(cartoes.map((x) => x.id));
+    for (const x of atual.cartoes.filter((x) => !ficam.has(x.id))) {
+      const emUso = [...atual.compras, ...atual.assinaturas].some((i) => i.cartaoId === x.id);
+      if (emUso) throw new ErroHttp(409, `O cartão ${x.nome} tem compras ou assinaturas. Mude ou exclua antes.`);
+      await c.query('delete from cartoes where usuario_id = $1 and id = $2', [uid, x.id]);
+    }
+    for (const [i, x] of cartoes.entries()) await gravarCartao(c, uid, x, i);
+    if (atual.ajustes && (atual.ajustes.saldo !== ajustes.saldo || atual.ajustes.dataSaldo !== ajustes.dataSaldo)) {
+      // Quem digita um saldo novo já descontou o que pagou.
+      await c.query('update faturas_pagas set descontada = false where usuario_id = $1', [uid]);
+    }
+    await gravarAjustes(c, uid, ajustes);
+  });
+}
+
+/** Troca todos os dados da pessoa pelos do backup. */
+export async function substituirTudo(b: Banco, uid: string, e: Estado): Promise<void> {
+  await b.transacao(async (c) => {
+    await c.query('select id from usuarios where id = $1 for update', [uid]);
+    // Apagar os cartões leva junto compras, assinaturas, pagamentos e totais do banco (on delete cascade).
+    await c.query('delete from cartoes where usuario_id = $1', [uid]);
+    await c.query('delete from categorias where usuario_id = $1', [uid]);
+    for (const x of e.categorias) await salvarCategoria(c, uid, x);
+    for (const [i, x] of e.cartoes.entries()) await gravarCartao(c, uid, x, i);
+    // De trás para frente, porque a lista mostra o mais novo primeiro.
+    for (const x of e.compras.toReversed()) await salvarCompra(c, uid, x);
+    for (const x of e.assinaturas.toReversed()) await salvarAssinatura(c, uid, x);
+    for (const x of e.faturasPagas) await gravarPagamento(c, uid, x.cartaoId, x.mes, x.valor, x.descontada);
+    for (const x of e.totaisBanco) await salvarTotalBanco(c, uid, x);
+    await gravarAjustes(c, uid, e.ajustes);
+  });
+}
+
+/** Tira do saldo o que falta da fatura. O valor é calculado aqui, não vem do navegador. */
+export async function pagarFatura(b: Banco, uid: string, cartaoId: string, mes: string): Promise<void> {
+  await b.transacao(async (c) => {
+    const e = await travar(c, uid);
+    const cartao = e.cartoes.find((x) => x.id === cartaoId);
+    if (!cartao || !e.ajustes) throw new ErroHttp(404, 'Cartão não encontrado.');
+    const valor = aPagar(e, cartaoId, mes);
+    if (valor <= 0) throw new ErroHttp(409, 'Essa fatura não tem nada a pagar.');
+    const [ano = 0, m = 0] = mes.split('-').map(Number);
+    const ultimo = new Date(ano, m, 0).getDate();
+    const vencimento = `${mes}-${String(Math.min(cartao.diaVencimento, ultimo)).padStart(2, '0')}`;
+    const descontada = vencimento > e.ajustes.dataSaldo;
+    await gravarPagamento(c, uid, cartaoId, mes, valor, descontada);
+    if (descontada) await c.query('update ajustes set saldo = saldo - $2 where usuario_id = $1', [uid, valor]);
+  });
+}
+
+export async function desmarcarPagamento(b: Banco, uid: string, cartaoId: string, mes: string): Promise<void> {
+  await b.transacao(async (c) => {
+    await travar(c, uid);
+    const apagadas = await c.query(
+      'delete from faturas_pagas where usuario_id = $1 and cartao_id = $2 and mes = $3 returning valor, descontada',
+      [uid, cartaoId, mes]);
+    const devolver = apagadas.filter((x) => x['descontada']).reduce((s, x) => s + Number(x['valor']), 0);
+    if (devolver) await c.query('update ajustes set saldo = saldo + $2 where usuario_id = $1', [uid, centavos(devolver)]);
+  });
+}
+
+function aPagar(e: EstadoSalvo, cartaoId: string, mes: string): number {
+  const indice = (m: string) => Number(m.slice(0, 4)) * 12 + Number(m.slice(5));
+  const compras = e.compras
+    .filter((x) => x.cartaoId === cartaoId && !x.prevista)
+    .filter((x) => {
+      const n = indice(mes) - indice(x.primeiraFatura);
+      return n >= 0 && n < x.parcelas;
+    })
+    .reduce((s, x) => s + x.valorParcela, 0);
+  const assinaturas = e.assinaturas.filter((x) => x.cartaoId === cartaoId).reduce((s, x) => s + x.valor, 0);
+  const pago = e.faturasPagas.filter((x) => x.cartaoId === cartaoId && x.mes === mes).reduce((s, x) => s + x.valor, 0);
+  return centavos(compras + assinaturas - pago);
+}
+
+async function gravarPagamento(c: Conexao, uid: string, cartaoId: string, mes: string, valor: number, descontada: boolean) {
+  await c.query(
+    'insert into faturas_pagas (usuario_id, cartao_id, mes, valor, descontada) values ($1, $2, $3, $4, $5)',
+    [uid, cartaoId, mes, valor, descontada]);
+}
+
+/** Faz dois pedidos da mesma pessoa esperarem um pelo outro (ex.: clique duplo em "pagar"). */
+async function travar(c: Conexao, uid: string): Promise<EstadoSalvo> {
+  await c.query('select id from usuarios where id = $1 for update', [uid]);
+  return lerEstado(c, uid);
+}

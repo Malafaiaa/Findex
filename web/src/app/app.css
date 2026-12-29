@@ -1,0 +1,24 @@
+:host { display: block; min-height: 100vh; background: radial-gradient(640px 420px at 18% -60px, var(--luz-1), transparent 70%), radial-gradient(560px 380px at 88% 40px, var(--luz-2), transparent 70%); background-repeat: no-repeat; }
+header { position: sticky; top: 0; z-index: 20; background: var(--topo); backdrop-filter: blur(16px); border-bottom: 1px solid var(--linha); }
+.faixa { max-width: 1240px; height: 68px; margin: 0 auto; padding: 0 24px; display: flex; align-items: center; gap: 28px; }
+.marca { font-size: 1.5rem; font-weight: 800; letter-spacing: -.04em; color: var(--texto); text-decoration: none; }
+nav { display: flex; gap: 4px; flex: 1; }
+nav a { display: flex; align-items: center; gap: 8px; height: 40px; padding: 0 13px; border-radius: 11px; color: var(--texto-2); text-decoration: none; font-weight: 500; transition: color .15s, background .15s; }
+nav a:hover { color: var(--texto); }
+nav a.ativa, .icone.ativa { color: var(--link); background: color-mix(in srgb, var(--acento) 17%, transparent); }
+.curto { display: none; }
+.direita { display: flex; align-items: center; gap: 2px; }
+.icone.nova { width: 36px; height: 36px; margin-right: 6px; background: var(--botao); color: var(--botao-texto); }
+main { max-width: 1240px; margin: 0 auto; padding: 44px 24px 96px; }
+.aviso { position: fixed; z-index: 30; left: 50%; bottom: 24px; transform: translateX(-50%); width: max-content; max-width: calc(100vw - 24px); display: flex; align-items: center; gap: 6px; padding: 6px 6px 6px 18px; border: 1px solid var(--linha-forte); border-radius: 14px; background: var(--painel-2); box-shadow: 0 12px 40px var(--sombra); }
+.aviso button:not(.icone) { display: flex; align-items: center; gap: 7px; min-height: 40px; padding: 0 12px; border: 0; background: none; color: var(--link); font-weight: 600; }
+@media (max-width: 960px) {
+  .faixa { height: 60px; justify-content: space-between; padding: 0 16px; }
+  header { backdrop-filter: none; background: var(--fundo); }
+  nav { position: fixed; z-index: 20; inset: auto 0 0; display: grid; grid-template-columns: repeat(5, 1fr); gap: 0; padding: 6px 6px calc(6px + env(safe-area-inset-bottom)); background: var(--barra-celular); border-top: 1px solid var(--linha); }
+  nav a { flex-direction: column; justify-content: center; gap: 3px; height: 52px; padding: 0; font-size: .75rem; }
+  nav svg { width: 21px; height: 21px; }
+  .longo { display: none; } .curto { display: inline; }
+  main { padding: 28px 16px 120px; }
+  .aviso { bottom: calc(80px + env(safe-area-inset-bottom)); }
+}

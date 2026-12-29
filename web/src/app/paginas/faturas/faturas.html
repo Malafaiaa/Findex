@@ -1,0 +1,121 @@
+<div class="titulo-pagina">
+  <div>
+    <h1>Faturas</h1>
+    <p class="sub">Veja o total do mês ou escolha um cartão.</p>
+  </div>
+  <div class="acoes"><app-ler-bancos /><app-importar-compras /></div>
+</div>
+
+<div class="cartoes">
+  <a class="cartao" routerLink="/faturas" [class.ativo]="!cartao()" [attr.aria-current]="cartao() ? null : 'true'" [style.--c]="'var(--acento)'">
+    <span class="linha"><strong>Todos os cartões</strong><svg lucideIcon="wallet" aria-hidden="true"></svg></span>
+    <span class="livre"><small>Total de {{ mesTotal() | mes }}</small>{{ resumoTotal().total | currency }}</span>
+    <span class="barra"><i [style.width.%]="resumoTotal().percentual"></i></span>
+    <span class="linha dica"><span>{{ resumoTotal().percentual }}% pago</span><span>{{ store.cartoes().length }} {{ store.cartoes().length === 1 ? 'cartão' : 'cartões' }}</span></span>
+  </a>
+  @for (r of store.resumoCartoes(); track r.cartao.id) {
+    <a class="cartao" [routerLink]="['/faturas', r.cartao.id]" [class.ativo]="r.cartao.id === cartao()?.id"
+       [attr.aria-current]="r.cartao.id === cartao()?.id ? 'true' : null" [style.--c]="r.cartao.cor">
+      <span class="linha"><strong>{{ r.cartao.nome }}</strong><svg lucideIcon="credit-card" aria-hidden="true"></svg></span>
+      <span class="livre"><small>Limite livre</small>{{ r.livre | currency }}</span>
+      <span class="barra"><i [style.width.%]="r.percentual"></i></span>
+      <span class="linha dica"><span>{{ r.percentual }}% usado</span><span>de {{ r.cartao.limite | currency }}</span></span>
+    </a>
+  }
+</div>
+
+<section class="painel" [style.--c]="cartao()?.cor ?? 'var(--acento)'">
+  <div class="cabeca-painel mes">
+    <button type="button" class="icone" aria-label="Mês anterior" (click)="mudarMes(-1)"><svg lucideIcon="chevron-left" aria-hidden="true"></svg></button>
+    <h2 aria-live="polite">{{ cartao()?.nome ?? 'Todos os cartões' }}, {{ mes() | mes }}</h2>
+    <button type="button" class="icone" aria-label="Próximo mês" (click)="mudarMes(1)"><svg lucideIcon="chevron-right" aria-hidden="true"></svg></button>
+  </div>
+
+  <div class="resumo">
+    <div>
+      <strong class="grande">{{ total() | currency }}</strong>
+      @if (cartao()) { <p class="dica">Vence em {{ escolhidos()[0].vencimento | diaExtenso }}</p> }
+      @else { <p class="dica">{{ falta() > 0 ? 'Falta pagar ' + (falta() | currency) : pago() > 0 ? 'Tudo pago' : 'Nada a pagar' }}</p> }
+      @if (previstas() > 0) { <p class="dica">Inclui {{ previstas() | currency }} em compras previstas</p> }
+    </div>
+    <div class="acoes">
+      @if (pago() > 0) {
+        <span class="bom pago"><svg lucideIcon="circle-check" aria-hidden="true"></svg> {{ pago() | currency }} pagos</span>
+        @if (cartao(); as c) { <button type="button" class="botao leve" (click)="store.desmarcarPagamento(c, mes())">Desmarcar</button> }
+      }
+      @if (cartao(); as c) { @if (falta() > 0) {
+        <button type="button" class="botao" (click)="store.pagarFatura(c, mes())">
+          <svg lucideIcon="check" aria-hidden="true"></svg> Marcar {{ falta() | currency }} como pago
+        </button>
+      } }
+    </div>
+  </div>
+
+  @if (cartao(); as c) {
+    <div class="conferir">
+      @if (conferencia(); as r) { @if (!editandoTotal()) {
+        <div class="cresce" role="status">
+          @switch (r.situacao) {
+            @case ('bate') { <strong class="bom">Bate com o banco</strong> }
+            @case ('arredondamento') { <strong class="bom">Bate com o banco, com {{ r.diferenca < 0 ? -r.diferenca : r.diferenca | currency }} de arredondamento</strong> }
+            @case ('falta') { <strong class="ruim">Faltam {{ -r.diferenca | currency }} aqui</strong> }
+            @case ('sobra') { <strong class="diferente">Aqui tem {{ r.diferenca | currency }} a mais que o banco</strong> }
+          }
+          <p class="dica">O banco mostrava {{ r.total.valor | currency }} em {{ r.total.dia | diaExtenso }}.
+            @if (r.situacao === 'falta') { Importe o OFX ou procure a compra que não foi lançada. }
+            @if (r.situacao === 'sobra') {
+              @if (r.suspeitos.length) { É o valor de {{ r.suspeitos.join(' ou ') }}: veja se já foi cobrado. }
+              @else { Pode ser compra feita depois disso, repetida ou de outro cartão. }
+            }
+          </p>
+        </div>
+        <button type="button" class="botao leve" (click)="editandoTotal.set(true)">Atualizar total</button>
+      } }
+      @if (!conferencia() || editandoTotal()) {
+        <form (submit)="$event.preventDefault(); salvarTotal(valorBanco.value)">
+          <label>Total no app do banco
+            <input #valorBanco type="number" inputmode="decimal" step="0.01" min="0" placeholder="0,00" [value]="conferencia()?.total?.valor ?? ''" />
+            @if (erroTotal()) { <small class="ruim" role="alert">Digite o total da fatura.</small> }
+          </label>
+          <button class="botao leve">Conferir</button>
+          @if (conferencia()) {
+            <button type="button" class="botao leve" (click)="store.removerTotalBanco(c.id, mes())">Apagar total</button>
+            <button type="button" class="botao leve" (click)="editandoTotal.set(false)">Cancelar</button>
+          }
+        </form>
+      }
+    </div>
+  }
+
+  @if (!cartao()) {
+    <ul class="lista">
+      @for (f of porCartao(); track f.cartao.id) {
+        <li>
+          <span class="selo" [style.--c]="f.cartao.cor"><svg lucideIcon="credit-card" aria-hidden="true"></svg></span>
+          <div class="cresce">
+            <a [routerLink]="['/faturas', f.cartao.id]"><strong>{{ f.cartao.nome }}</strong></a>
+            <div class="dica">Vence em {{ f.vencimento | diaExtenso }}@if (f.pago > 0) {, <span class="bom">{{ f.falta > 0 ? (f.pago | currency) + ' pagos' : 'paga' }}</span> }</div>
+          </div>
+          <span class="valor">{{ f.total | currency }}</span>
+        </li>
+      }
+    </ul>
+    <h3 class="tudo">Compras e assinaturas do mês</h3>
+  }
+  <ul class="lista">
+    @for (i of itens(); track i.id) {
+      @let v = store.visual(i.categoria);
+      <li>
+        <span class="selo" [style.--c]="v.cor"><svg [lucideIcon]="v.icone" aria-hidden="true"></svg></span>
+        <div class="cresce">
+          <strong>{{ i.nome }}</strong> @if (i.prevista) { <span class="tag">prevista</span> }
+          <div class="dica">{{ cartao() ? '' : i.cartao + ', ' }}{{ cartao() ? i.detalhe : i.detalhe.toLowerCase() }}{{ i.categoria === 'Assinaturas' ? '' : ', ' + i.categoria }}</div>
+        </div>
+        <span class="valor">{{ i.valor | currency }}</span>
+      </li>
+    } @empty {
+      <li class="vazio cresce">Nada neste mês.</li>
+    }
+  </ul>
+</section>
+<p class="dica nota">{{ cartao() ? 'Ao marcar como paga, o valor sai do saldo da conta e o limite volta para o cartão.' : 'Para marcar uma fatura como paga, abra o cartão.' }}</p>
