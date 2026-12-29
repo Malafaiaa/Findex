@@ -1,3 +1,4 @@
+h3 { margin: 0; font-size: 1rem; font-weight: 600; }
 .pessoa { margin-bottom: 16px; }
 .resumo { padding: 0 20px 12px; }
 .lista { border-top: 1px solid var(--linha); }

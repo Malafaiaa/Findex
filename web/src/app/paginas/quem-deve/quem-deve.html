@@ -20,27 +20,36 @@
     <ul class="lista">
       @for (c of p.compras; track c.id) {
         <li>
+          <span class="selo" [style.--c]="store.visual(c.categoria).cor"><svg [lucideIcon]="store.visual(c.categoria).icone" aria-hidden="true"></svg></span>
           <div class="cresce"><strong>{{ c.descricao }}</strong><div class="dica">{{ store.nomeCartao(c.cartaoId) }}, {{ c.parcelas > 1 ? c.parcelas + 'x a partir de ' : 'fatura de ' }}{{ c.primeiraFatura | mes }}</div></div>
           <span class="valor">{{ total(c) | currency }}</span>
+          <button type="button" class="icone" [attr.aria-label]="'Editar ' + c.descricao" (click)="formulario.abrir(c)"><svg lucideIcon="pencil" aria-hidden="true"></svg></button>
         </li>
       }
       @for (r of p.recebimentos; track r.id) {
         <li>
+          <span class="selo" style="--c: var(--bom)"><svg lucideIcon="arrow-down-left" aria-hidden="true"></svg></span>
           <div class="cresce"><strong class="bom">Pagou</strong><div class="dica">{{ r.data | date: 'dd/MM/yyyy' }}</div></div>
           <span class="valor bom">− {{ r.valor | currency }}</span>
-          <button type="button" class="icone" [attr.aria-label]="'Excluir pagamento de ' + p.nome" (click)="store.removerRecebimento(r)"><svg lucideIcon="trash" aria-hidden="true"></svg></button>
+          <button type="button" class="icone" [attr.aria-label]="'Editar pagamento de ' + p.nome + ', ' + (r.valor | currency)" (click)="editar(p, r)"><svg lucideIcon="pencil" aria-hidden="true"></svg></button>
+          <button type="button" class="icone" [attr.aria-label]="'Excluir pagamento de ' + p.nome" (click)="excluir(r)"><svg lucideIcon="trash" aria-hidden="true"></svg></button>
         </li>
       }
     </ul>
     @if (recebendo() === p.nome) {
-      <form [formGroup]="form" (ngSubmit)="receber(p)">
+      <form [formGroup]="form" (ngSubmit)="receber()">
+        <h3>{{ editando() ? 'Editar pagamento' : 'Novo pagamento' }}</h3>
+        @if (editando()) {
+          <label>Quem pagou <input formControlName="pessoa" autocomplete="off" />
+            @if (form.controls.pessoa.invalid) { <small class="ruim">Escreva o nome.</small> }</label>
+        }
         <div class="campos">
           <label>Quanto recebeu <input type="number" inputmode="decimal" step="0.01" min="0.01" formControlName="valor" />
             @if (form.controls.valor.touched && form.controls.valor.invalid) { <small class="ruim">Informe um valor maior que zero.</small> }</label>
           <label>Quando <input type="date" [max]="store.hoje()" formControlName="data" /></label>
         </div>
         <p class="dica">Entra na previsão se for depois do dia do seu saldo, {{ store.ajustes().dataSaldo | date: 'dd/MM' }}. Até esse dia, ele já deve estar no saldo.</p>
-        <div class="acoes"><button class="botao">Salvar pagamento</button><button type="button" class="botao leve" (click)="recebendo.set('')">Cancelar</button></div>
+        <div class="acoes"><button class="botao">{{ editando() ? 'Salvar alterações' : 'Salvar pagamento' }}</button><button type="button" class="botao leve" (click)="recebendo.set('')">Cancelar</button></div>
       </form>
     } @else {
       <div class="acoes rodape"><button type="button" class="botao leve" [attr.aria-label]="'Registrar pagamento de ' + p.nome" (click)="abrir(p)"><svg lucideIcon="arrow-down-left" aria-hidden="true"></svg> Registrar pagamento</button></div>
@@ -52,3 +61,4 @@
     <p><a routerLink="/compras">Ir para Compras</a></p>
   </div>
 }
+<app-form-compra #formulario />
