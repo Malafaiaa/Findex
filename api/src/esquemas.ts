@@ -27,6 +27,11 @@ export const assinatura = z.object({
 export const renda = z.object({
   id, nome: texto(60), valor: maiorQueZero, data: z.iso.date(), mensal: z.boolean(), ate: mes.nullable().default(null),
 }).refine((r) => !r.ate || (r.mensal && r.ate >= r.data.slice(0, 7)), 'o último mês não pode ser antes do primeiro');
+export const viagem = z.object({
+  id, nome: texto(60), inicio: z.iso.date(), fim: z.iso.date(), orcamento: positivo, vale: positivo.default(0),
+  gastos: z.array(z.object({ id, descricao: texto(80), valor: maiorQueZero, data: z.iso.date(), vale: z.boolean() })).max(500).default([]),
+  fora: z.array(id).max(500).default([]),
+}).refine((v) => v.fim >= v.inicio, 'a volta não pode ser antes da ida');
 export const ajustes = z.object({
   saldo: dinheiro, dataSaldo: z.iso.date(), salario: positivo, vale: positivo, diaVale: diaDoMes, meta: positivo,
 });
@@ -45,6 +50,7 @@ export const estado = z.object({
   categorias: z.array(categoria).max(100).default([]),
   totaisBanco: z.array(totalBanco).max(1000).default([]),
   rendas: z.array(renda).max(300).default([]),
+  viagens: z.array(viagem).max(100).default([]),
 });
 /** Entram todas as compras ou nenhuma. `tirar` são ids que saem junto. */
 export const lote = z.object({ compras: z.array(compra).max(500), tirar: z.array(id).max(500).default([]) });
@@ -68,6 +74,7 @@ export type Compra = z.output<typeof compra>;
 export type Categoria = z.output<typeof categoria>;
 export type Assinatura = z.output<typeof assinatura>;
 export type Renda = z.output<typeof renda>;
+export type Viagem = z.output<typeof viagem>;
 export type Ajustes = z.output<typeof ajustes>;
 export type TotalBanco = z.output<typeof totalBanco>;
 export type Estado = z.output<typeof estado>;

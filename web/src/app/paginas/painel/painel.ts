@@ -4,6 +4,7 @@ import { RouterLink } from '@angular/router';
 import { LucideDynamicIcon } from '@lucide/angular';
 import { centavos, gastosPorCategoria, valorFatura } from '../../core/calculos';
 import { diaNoMes, mesDe, somarMeses } from '../../core/datas';
+import { resumirViagem, viagemPrincipal } from '../../core/viagem';
 import { FinancasStore } from '../../core/financas.store';
 import { Compra } from '../../core/modelos';
 import { BarrasFaturas } from '../../compartilhado/barras-faturas';
@@ -40,6 +41,12 @@ export class Painel {
   );
   protected readonly visiveis = computed(() => this.store.eventos().filter((e) => e.data <= this.fim()));
   protected readonly proximos = computed(() => (this.verTudo() ? this.visiveis() : this.visiveis().slice(0, 5)));
+
+  /** Só a viagem de agora ou a próxima. As que passaram ficam na tela delas. */
+  protected readonly viagem = computed(() => {
+    const v = viagemPrincipal(this.store.viagens(), this.store.hoje());
+    return v && v.fim >= this.store.hoje() ? { nome: v.nome, r: resumirViagem(v, this.store.compras(), this.store.hoje()) } : null;
+  });
 
   protected readonly folga = computed(() => {
     const menor = this.store.menor();

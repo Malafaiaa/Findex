@@ -3,10 +3,10 @@ import { Observable, firstValueFrom } from 'rxjs';
 import { ApiService, EstadoSalvo, mensagemDeErro } from './api.service';
 import { aPagar, centavos, limiteUsado, menorSaldo, projetar, proximaFatura, valorPago } from './calculos';
 import { paraDia } from './datas';
-import { Ajustes, Assinatura, CATEGORIAS, Cartao, Categoria, Compra, Estado, ICONES_CATEGORIA, Mes, Renda, TotalBanco, VISUAL_CATEGORIA } from './modelos';
+import { Ajustes, Assinatura, CATEGORIAS, Cartao, Categoria, Compra, Estado, ICONES_CATEGORIA, Mes, Renda, TotalBanco, Viagem, VISUAL_CATEGORIA } from './modelos';
 
 const VAZIO: Estado = {
-  cartoes: [], compras: [], assinaturas: [], faturasPagas: [], categorias: [], totaisBanco: [], rendas: [],
+  cartoes: [], compras: [], assinaturas: [], faturasPagas: [], categorias: [], totaisBanco: [], rendas: [], viagens: [],
   ajustes: { saldo: 0, dataSaldo: paraDia(new Date()), salario: 0, vale: 0, diaVale: 15, meta: 0 },
 };
 
@@ -45,6 +45,7 @@ export class FinancasStore {
   readonly cartoes = computed(() => this.estado().cartoes);
   readonly compras = computed(() => this.estado().compras);
   readonly assinaturas = computed(() => this.estado().assinaturas);
+  readonly viagens = computed(() => this.estado().viagens);
   readonly rendas = computed(() => this.estado().rendas);
   readonly ajustes = computed(() => this.estado().ajustes);
 
@@ -156,6 +157,17 @@ export class FinancasStore {
     this.estado.update((e) => ({ ...e, rendas: e.rendas.filter((x) => x.id !== r.id) }));
     const ok = await this.enviar(this.api.removerRenda(r.id));
     if (ok) this.avisar(`"${r.nome}" foi excluída.`, () => this.salvarRenda(r));
+  }
+
+  salvarViagem(v: Viagem): Promise<boolean> {
+    this.aviso.set(null);
+    this.estado.update((e) => ({ ...e, viagens: trocar(e.viagens, v) }));
+    return this.enviar(this.api.salvarViagem(v));
+  }
+
+  async removerViagem(v: Viagem): Promise<void> {
+    const ok = await this.enviar(this.api.removerViagem(v.id));
+    if (ok) this.avisar(`Viagem "${v.nome}" excluída. As compras do cartão continuam.`, () => this.salvarViagem(v));
   }
 
   salvarAjustes(ajustes: Ajustes, cartoes: Cartao[]): Promise<boolean> {

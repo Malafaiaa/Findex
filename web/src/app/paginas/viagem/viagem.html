@@ -1,0 +1,130 @@
+@if (editando() || !viagem()) {
+  <div class="titulo-pagina"><div>
+    <h1>{{ editando() && editando() !== 'nova' ? 'Editar viagem' : 'Planejar viagem' }}</h1>
+    <p class="sub">Diga quanto quer gastar. O app mostra quanto cabe por dia e desconta as compras do cartão feitas nesses dias.</p>
+  </div></div>
+  <form class="painel plano" [formGroup]="form" (ngSubmit)="salvar()">
+    <label>Para onde
+      <input formControlName="nome" autocomplete="off" />
+      @if (form.controls.nome.touched && form.controls.nome.invalid) { <small class="ruim">Dê um nome para a viagem.</small> }
+    </label>
+    <div class="campos">
+      <label>Ida <input type="date" formControlName="inicio" />
+        @if (form.controls.inicio.touched && form.controls.inicio.invalid) { <small class="ruim">Informe o dia da ida.</small> }</label>
+      <label>Volta <input type="date" formControlName="fim" />
+        @if (form.controls.fim.touched && form.controls.fim.invalid) { <small class="ruim">Informe o dia da volta.</small> }
+        @if (form.hasError('ordem')) { <small class="ruim">A volta não pode ser antes da ida.</small> }</label>
+    </div>
+    <div class="campos">
+      <label>Quanto quer gastar <input type="number" inputmode="decimal" step="0.01" min="0" placeholder="0,00" formControlName="orcamento" />
+        @if (form.controls.orcamento.touched && form.controls.orcamento.invalid) { <small class="ruim">Informe o valor.</small> }
+        @else { <small>Cartão, Pix e dinheiro lá. Passagem e hotel já comprados ficam fora.</small> }</label>
+      <label>Saldo do vale-refeição <input type="number" inputmode="decimal" step="0.01" min="0" placeholder="0,00" formControlName="vale" />
+        <small>Opcional. É contado separado.</small></label>
+    </div>
+    <div class="acoes">
+      <button class="botao">Salvar viagem</button>
+      @if (viagem()) { <button type="button" class="botao leve" (click)="editando.set(null)">Cancelar</button> }
+    </div>
+  </form>
+} @else if (viagem(); as v) { @if (resumo(); as r) {
+  <div class="titulo-pagina">
+    <div>
+      @switch (r.fase) {
+        @case ('antes') { <h1><span class="degrade">{{ r.porDia | currency }}</span><br />por dia em {{ v.nome }}</h1> }
+        @case ('durante') {
+          @if (r.restaHoje >= 0) { <h1><span class="degrade">{{ r.restaHoje | currency }}</span><br />para gastar hoje</h1> }
+          @else { <h1>Hoje passou <span class="ruim">{{ -r.restaHoje | currency }}</span><br />do ritmo</h1> }
+        }
+        @case ('depois') {
+          @if (r.resta >= 0) { <h1>Sobraram <span class="degrade">{{ r.resta | currency }}</span><br />em {{ v.nome }}</h1> }
+          @else { <h1>Passou <span class="ruim">{{ -r.resta | currency }}</span><br />em {{ v.nome }}</h1> }
+        }
+      }
+      <p class="sub">
+        {{ v.nome }}, de {{ v.inicio | date: 'dd/MM' }} a {{ v.fim | date: 'dd/MM' }}.
+        @switch (r.fase) {
+          @case ('antes') { {{ r.dias === 1 ? 'É amanhã' : 'Faltam ' + r.dias + ' dias' }}, e são {{ duracao(v) }} {{ duracao(v) === 1 ? 'dia' : 'dias' }} de viagem. }
+          @case ('durante') {
+            @if (r.depoisDeHoje !== null) { Se não gastar mais nada hoje, ficam {{ r.depoisDeHoje | currency }} por dia a partir de amanhã. } @else { É o último dia. }
+          }
+        }
+      </p>
+    </div>
+    <div class="acoes">
+      <button type="button" class="botao" (click)="formulario.abrir()"><svg lucideIcon="plus" aria-hidden="true"></svg> Compra no cartão</button>
+      <button type="button" class="botao leve" (click)="abrir(v)"><svg lucideIcon="pencil" aria-hidden="true"></svg> Editar viagem</button>
+    </div>
+  </div>
+
+  @if (store.viagens().length > 1) {
+    <div class="chips outras" role="group" aria-label="Viagens">
+      @for (o of store.viagens(); track o.id) { <button type="button" class="chip" [attr.aria-pressed]="o.id === v.id" (click)="escolher(o.id)">{{ o.nome }}</button> }
+    </div>
+  }
+
+  <div class="medidores">
+    <section class="painel medidor">
+      <h2>Orçamento</h2>
+      <strong>{{ r.gasto | currency }} <small>de {{ v.orcamento | currency }}</small></strong>
+      <span class="barra" [style.--c]="r.resta < 0 ? 'var(--ruim)' : null"><i [style.width.%]="r.percentual"></i></span>
+      <span class="dica" [class.ruim]="r.resta < 0">{{ r.resta >= 0 ? 'Restam ' + (r.resta | currency) : 'Passou ' + (-r.resta | currency) }}</span>
+    </section>
+    @if (v.vale || r.valeGasto) {
+      <section class="painel medidor">
+        <h2>Vale-refeição</h2>
+        <strong>{{ r.valeGasto | currency }} <small>de {{ v.vale | currency }}</small></strong>
+        <span class="barra" [style.--c]="r.valeResta < 0 ? 'var(--ruim)' : '#f59e0b'"><i [style.width.%]="v.vale ? (r.valeGasto / v.vale) * 100 : 100"></i></span>
+        <span class="dica" [class.ruim]="r.valeResta < 0">{{ r.valeResta >= 0 ? 'Restam ' + (r.valeResta | currency) : 'Passou ' + (-r.valeResta | currency) }}</span>
+      </section>
+    }
+  </div>
+
+  <div class="duas">
+    <form class="painel" [formGroup]="gasto" (ngSubmit)="lancar(v)">
+      <h2>Gasto fora do cartão</h2>
+      <div class="chips" role="group" aria-label="Forma de pagamento">
+        <button type="button" class="chip" [attr.aria-pressed]="gasto.controls.vale.value" (click)="gasto.controls.vale.setValue(true)">Vale-refeição</button>
+        <button type="button" class="chip" [attr.aria-pressed]="!gasto.controls.vale.value" (click)="gasto.controls.vale.setValue(false)">Pix ou dinheiro</button>
+      </div>
+      <label>O que foi <input formControlName="descricao" autocomplete="off" />
+        @if (gasto.controls.descricao.touched && gasto.controls.descricao.invalid) { <small class="ruim">Escreva o que foi.</small> }</label>
+      <div class="campos">
+        <label>Valor <input type="number" inputmode="decimal" step="0.01" min="0.01" placeholder="0,00" formControlName="valor" />
+          @if (gasto.controls.valor.touched && gasto.controls.valor.invalid) { <small class="ruim">Informe um valor maior que zero.</small> }</label>
+        <label>Dia <input type="date" formControlName="data" /></label>
+      </div>
+      @if (!gasto.controls.vale.value) { <p class="dica">Conta só aqui na viagem. O saldo da conta você atualiza em Ajustes.</p> }
+      <div class="acoes"><button class="botao">Adicionar gasto</button></div>
+    </form>
+
+    <section class="painel">
+      <ul class="lista">
+        @for (l of linhas(); track l.id) {
+          <li [class.fora]="!l.dentro">
+            <span class="selo" [style.--c]="l.cor"><svg [lucideIcon]="l.icone" aria-hidden="true"></svg></span>
+            <div class="cresce">
+              <strong>{{ l.nome }}</strong>
+              <div class="dica">{{ l.data | date: 'dd/MM' }}, {{ l.detalhe }}</div>
+              @if (!l.gasto) { <button type="button" class="link" [attr.aria-label]="(l.dentro ? 'Não contar ' : 'Contar ') + l.nome" (click)="alternar(v, l.id)">{{ l.dentro ? 'Não é da viagem' : 'Contar na viagem' }}</button> }
+            </div>
+            <span class="valor">{{ l.valor | currency }}</span>
+            @if (l.gasto) { <button type="button" class="icone" [attr.aria-label]="'Excluir ' + l.nome" (click)="tirarGasto(v, l.id)"><svg lucideIcon="trash" aria-hidden="true"></svg></button> }
+          </li>
+        } @empty {
+          <li class="vazio cresce">Nenhum gasto ainda. As compras do cartão com data de {{ v.inicio | date: 'dd/MM' }} a {{ v.fim | date: 'dd/MM' }} aparecem aqui sozinhas.</li>
+        }
+      </ul>
+    </section>
+  </div>
+
+  <div class="acoes rodape">
+    <button type="button" class="botao leve" (click)="abrir(null)"><svg lucideIcon="plus" aria-hidden="true"></svg> Nova viagem</button>
+    @if (confirmando()) {
+      <span>Excluir a viagem? As compras do cartão continuam.</span>
+      <button type="button" class="link ruim" (click)="excluir(v)">Excluir</button>
+      <button type="button" class="link" (click)="confirmando.set(false)">Cancelar</button>
+    } @else { <button type="button" class="botao leve" (click)="confirmando.set(true)"><svg lucideIcon="trash" aria-hidden="true"></svg> Excluir viagem</button> }
+  </div>
+} }
+<app-form-compra #formulario />

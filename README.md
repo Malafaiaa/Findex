@@ -63,6 +63,10 @@ Lê os cartões direto dos bancos pelo [Pluggy Passport](https://passport.pluggy
 
 O app só consulta: não paga nem altera nada no banco. Em fatura aberta, o banco não envia o total, então compare a soma com o app dele. Código: `api/src/pluggy.ts`, `api/src/rotas/open-finance.ts` e `web/src/app/core/bancos.ts`.
 
+## Viagem
+
+No Dashboard, em **Planejar uma viagem**. Compras do cartão com data dentro da viagem entram sozinhas. Vale-refeição, Pix e dinheiro são lançados na própria tela. A conta por dia fica em `web/src/app/core/viagem.ts`.
+
 ## Importar compras por JSON
 
 O mesmo botão **Importar** lê um arquivo como este. Antes de salvar, o app mostra o que entra, o que sai e como ficam as faturas.
@@ -97,7 +101,7 @@ Para colocar um tema fixo no código, copie um bloco em `web/src/app/temas/lista
 npm test
 ```
 
-São 35 testes da API (login próprio e pelo Neon, isolamento entre pessoas, pagamentos, backup, Open Finance) e 79 do site (contas, importação, OFX, Open Finance e contraste dos temas).
+São 36 testes da API (login próprio e pelo Neon, isolamento entre pessoas, pagamentos, backup, Open Finance) e 85 do site (contas, importação, OFX, Open Finance e contraste dos temas).
 
 ## Colocar online
 
@@ -156,7 +160,7 @@ web/src/app/
 | POST | `/api/conta/cadastro`, `/entrar`, `/sair`, `/excluir` | Conta e sessão |
 | GET | `/api/conta/eu` | Quem está logado |
 | GET, PUT | `/api/dados` | Lê tudo ou carrega um backup |
-| PUT, DELETE | `/api/compras/:id`, `/api/assinaturas/:id`, `/api/rendas/:id` | Salva ou exclui |
+| PUT, DELETE | `/api/compras/:id`, `/api/assinaturas/:id`, `/api/rendas/:id`, `/api/viagens/:id` | Salva ou exclui |
 | PUT | `/api/ajustes` | Saldo, renda, meta e cartões |
 | PUT, DELETE | `/api/faturas/:cartaoId/:mes/pagamento` | Marca ou desmarca como paga |
 | PUT, DELETE | `/api/faturas/:cartaoId/:mes/total-banco` | Guarda ou apaga o total do app do banco |

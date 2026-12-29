@@ -26,6 +26,10 @@ const estado = {
     { id: 'r1', nome: 'Freela', valor: 350.5, data: '2027-01-10', mensal: false, ate: null },
     { id: 'r2', nome: 'Aluguel', valor: 500, data: '2027-01-31', mensal: true, ate: '2027-06' },
   ],
+  viagens: [{
+    id: 'v1', nome: 'Praia', inicio: '2027-01-08', fim: '2027-01-13', orcamento: 600, vale: 200, fora: ['c1'],
+    gastos: [{ id: 'g1', descricao: 'Almoço', valor: 45.9, data: '2027-01-08', vale: true }],
+  }],
 };
 
 const pedir = (cookie: string, method: 'GET' | 'PUT' | 'POST' | 'DELETE', url: string, payload?: object) =>
@@ -115,7 +119,7 @@ describe('conta', () => {
 
 describe('finanças', () => {
   it('exige login em todas as rotas', async () => {
-    for (const [m, u] of [['GET', '/dados'], ['PUT', '/dados'], ['PUT', '/ajustes'], ['DELETE', '/compras/c1'], ['PUT', '/rendas/r1'], ['PUT', '/faturas/roxo/2027-01/pagamento']] as const) {
+    for (const [m, u] of [['GET', '/dados'], ['PUT', '/dados'], ['PUT', '/ajustes'], ['DELETE', '/compras/c1'], ['PUT', '/rendas/r1'], ['PUT', '/viagens/v1'], ['PUT', '/faturas/roxo/2027-01/pagamento']] as const) {
       assert.equal((await pedir('', m, u, m === 'PUT' ? {} : undefined)).statusCode, 401, u);
     }
   });
@@ -190,10 +194,18 @@ describe('finanças', () => {
     assert.equal((await pedir(ana, 'GET', '/dados')).json().rendas.length, 3);
     assert.deepEqual((await pedir(ana, 'DELETE', '/rendas/r3')).json(), estado);
   });
+  it('viagens: salva, recusa datas trocadas e não mistura contas', async () => {
+    const v = { ...estado.viagens[0]!, id: 'v2', inicio: '2027-02-01', fim: '2027-02-03' };
+    assert.deepEqual((await pedir(ana, 'PUT', '/viagens/v2', v)).json().viagens, [...estado.viagens, v]);
+    assert.equal((await pedir(ana, 'PUT', '/viagens/v2', { ...v, fim: '2027-01-31' })).statusCode, 400);
+    assert.equal((await pedir(ana, 'PUT', '/viagens/v2', { ...v, gastos: [{ ...v.gastos[0], valor: 0 }] })).statusCode, 400);
+    assert.deepEqual((await pedir(bia, 'DELETE', '/viagens/v2')).json().viagens, []);
+    assert.deepEqual((await pedir(ana, 'DELETE', '/viagens/v2')).json(), estado);
+  });
   it('carrega backup antigo, sem os totais do banco nem as rendas', async () => {
-    const { totaisBanco: _, rendas: _r, ...antigo } = estado;
+    const { totaisBanco: _, rendas: _r, viagens: _v, ...antigo } = estado;
     const salvo = (await pedir(ana, 'PUT', '/dados', antigo)).json();
-    assert.deepEqual([salvo.totaisBanco, salvo.rendas], [[], []]);
+    assert.deepEqual([salvo.totaisBanco, salvo.rendas, salvo.viagens], [[], [], []]);
     assert.deepEqual((await pedir(ana, 'PUT', '/dados', estado)).json(), estado);
   });
   it('só remove cartão sem uso', async () => {

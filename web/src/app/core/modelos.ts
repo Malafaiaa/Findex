@@ -86,6 +86,30 @@ export interface TotalBanco {
   dia: Dia;
 }
 
+/** Gasto da viagem fora do cartão. */
+export interface GastoViagem {
+  id: string;
+  descricao: string;
+  valor: number;
+  data: Dia;
+  /** true = vale-refeição, que tem um saldo só dele. false = Pix ou dinheiro. */
+  vale: boolean;
+}
+
+export interface Viagem {
+  id: string;
+  nome: string;
+  inicio: Dia;
+  fim: Dia;
+  /** Para cartão, Pix e dinheiro. */
+  orcamento: number;
+  /** Quanto tem no vale-refeição. 0 = não usa. */
+  vale: number;
+  gastos: GastoViagem[];
+  /** Ids de compras desses dias que não são da viagem. */
+  fora: string[];
+}
+
 export interface Estado {
   cartoes: Cartao[];
   compras: Compra[];
@@ -95,6 +119,7 @@ export interface Estado {
   categorias: Categoria[];
   totaisBanco: TotalBanco[];
   rendas: Renda[];
+  viagens: Viagem[];
 }
 
 export interface ItemFatura {

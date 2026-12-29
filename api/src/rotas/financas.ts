@@ -1,7 +1,7 @@
 import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
 import type { Banco } from '../banco/banco.ts';
-import { ajustesECartoes, assinatura, categoria, compra, estado, lote, mes, renda, totalDoBanco } from '../esquemas.ts';
+import { ajustesECartoes, assinatura, categoria, compra, estado, lote, mes, renda, totalDoBanco, viagem } from '../esquemas.ts';
 import * as repo from '../financas.repo.ts';
 import type { Sessoes } from './conta.ts';
 
@@ -57,6 +57,16 @@ export async function rotasFinancas(app: FastifyInstance, { banco, sessoes }: { 
   });
   app.delete('/rendas/:id', async (req) => {
     await banco.query('delete from rendas where usuario_id = $1 and id = $2', [req.uid, comId.parse(req.params).id]);
+    return repo.lerEstado(banco, req.uid);
+  });
+
+  app.put('/viagens/:id', async (req) => {
+    const { id } = comId.parse(req.params);
+    await repo.salvarViagem(banco, req.uid, viagem.parse({ ...(req.body as object), id }));
+    return repo.lerEstado(banco, req.uid);
+  });
+  app.delete('/viagens/:id', async (req) => {
+    await banco.query('delete from viagens where usuario_id = $1 and id = $2', [req.uid, comId.parse(req.params).id]);
     return repo.lerEstado(banco, req.uid);
   });
 

@@ -12,6 +12,23 @@
   <button type="button" class="botao" (click)="formulario.abrir()"><svg lucideIcon="plus" aria-hidden="true"></svg> Nova compra</button>
 </div>
 
+@if (viagem(); as v) {
+  <a class="painel viagem" routerLink="/viagem">
+    <span class="selo"><svg lucideIcon="plane" aria-hidden="true"></svg></span>
+    <span class="cresce">
+      <strong>{{ v.nome }}</strong>
+      <small>
+        @if (v.r.fase === 'antes') { {{ v.r.dias === 1 ? 'É amanhã' : 'Faltam ' + v.r.dias + ' dias' }}, {{ v.r.porDia | currency }} por dia }
+        @else if (v.r.restaHoje >= 0) { Hoje ainda cabem {{ v.r.restaHoje | currency }} }
+        @else { <span class="ruim">Hoje passou {{ -v.r.restaHoje | currency }} do ritmo</span> }
+      </small>
+    </span>
+    <svg lucideIcon="chevron-right" aria-hidden="true"></svg>
+  </a>
+} @else {
+  <p class="planejar"><a routerLink="/viagem"><svg lucideIcon="plane" aria-hidden="true"></svg> Planejar uma viagem</a></p>
+}
+
 <div class="indicadores">
   @for (i of indicadores(); track i.nome) {
     <div class="painel">
