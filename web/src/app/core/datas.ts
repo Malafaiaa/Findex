@@ -59,5 +59,9 @@ export function diaPorExtenso(dia: Dia): string {
   return `${d.getDate()} de ${NOMES[d.getMonth()]}`;
 }
 
+/** Lista de meses de `de` até `ate`, com os dois. */
+export const listaDeMeses = (de: Mes, ate: Mes): Mes[] =>
+  Array.from({ length: Math.max(0, mesesEntre(de, ate) + 1) }, (_, i) => somarMeses(de, i));
+
 /** Dias de `de` até `ate`. Negativo se `ate` já passou. */
 export const diasAte = (de: Dia, ate: Dia) => Math.round((paraData(ate).getTime() - paraData(de).getTime()) / 86_400_000);

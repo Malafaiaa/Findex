@@ -3,13 +3,14 @@ import { Component, computed, inject, signal } from '@angular/core';
 import { NonNullableFormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { LucideDynamicIcon } from '@lucide/angular';
 import { assinaturaNoMes, centavos } from '../../core/calculos';
-import { mesDe, nomeMes } from '../../core/datas';
+import { listaDeMeses, mesDe, nomeMes, somarMeses } from '../../core/datas';
+import { MesPipe } from '../../compartilhado/mes.pipe';
 import { FinancasStore } from '../../core/financas.store';
 import { Assinatura } from '../../core/modelos';
 
 @Component({
   selector: 'app-assinaturas',
-  imports: [CurrencyPipe, ReactiveFormsModule, LucideDynamicIcon],
+  imports: [CurrencyPipe, ReactiveFormsModule, LucideDynamicIcon, MesPipe],
   templateUrl: './assinaturas.html',
 })
 export class Assinaturas {
@@ -46,6 +47,14 @@ export class Assinaturas {
     this.form.reset({ ...a, inicio: a.inicio ?? '', fim: a.fim ?? '' });
     document.getElementById('nome')?.focus();
   }
+
+  /** Dois anos para cada lado, mais os meses da que está sendo editada. */
+  protected readonly meses = computed(() => {
+    const hoje = mesDe(this.store.hoje());
+    const a = this.editando();
+    const todos = [somarMeses(hoje, -24), somarMeses(hoje, 24), a?.inicio, a?.fim].filter((m): m is string => !!m).sort();
+    return listaDeMeses(todos[0], todos.at(-1)!);
+  });
 
   protected periodo(a: Assinatura): string {
     const hoje = mesDe(this.store.hoje());

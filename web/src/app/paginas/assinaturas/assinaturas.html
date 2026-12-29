@@ -27,9 +27,9 @@
         <small>Opcional</small>
       </label>
     </div>
-    <div class="campos">
-      <label>Primeira fatura <input type="month" formControlName="inicio" /><small>Vazio = desde sempre</small></label>
-      <label>Última fatura <input type="month" formControlName="fim" />
+    <div class="campos largos">
+      <label>Primeira fatura <select formControlName="inicio"><option value="">Desde sempre</option>@for (m of meses(); track m) { <option [value]="m">{{ m | mes }}</option> }</select></label>
+      <label>Última fatura <select formControlName="fim"><option value="">Sem fim</option>@for (m of meses(); track m) { <option [value]="m">{{ m | mes }}</option> }</select>
         @if (form.hasError('periodo')) { <small class="ruim">Não pode ser antes da primeira.</small> } @else { <small>Preencha ao cancelar</small> }</label>
     </div>
     <div class="acoes">

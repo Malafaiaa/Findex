@@ -25,8 +25,8 @@
     <label class="marcar"><input type="checkbox" formControlName="mensal" /> <span>Entra todo mês</span></label>
     @if (form.controls.mensal.value) {
       <label>Último mês
-        <input type="month" formControlName="ate" />
-        @if (form.hasError('fim')) { <small class="ruim">Não pode ser antes da primeira vez.</small> } @else { <small>Opcional. Vazio = sem fim.</small> }
+        <select formControlName="ate"><option value="">Sem fim</option>@for (m of meses(); track m) { <option [value]="m">{{ m | mes }}</option> }</select>
+        @if (form.hasError('fim')) { <small class="ruim">Não pode ser antes da primeira vez.</small> } @else { <small>Opcional</small> }
       </label>
     } @else if (noSaldo(form.controls.data.value)) {
       <p class="dica">Seu saldo é do dia {{ store.ajustes().dataSaldo | date: 'dd/MM' }} e já inclui o que caiu até lá. Se esse dinheiro ainda não está nele, atualize o saldo em <a routerLink="/ajustes">Ajustes</a>.</p>

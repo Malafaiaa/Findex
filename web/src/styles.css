@@ -77,10 +77,14 @@ a.botao { text-decoration: none; }
 
 form { display: grid; gap: 16px; }
 .campos { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 14px; align-items: start; }
+.campos:has(input[type='date']) { grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); }
 label { display: grid; gap: 6px; font-weight: 500; font-size: .92rem; }
 label small { font-weight: 400; color: var(--texto-2); font-size: .85rem; }
 label small.ruim { color: var(--ruim); }
 input, select { font: inherit; font-size: 1rem; color: inherit; width: 100%; min-width: 0; height: 46px; padding: 0 13px; background: var(--campo); border: 1px solid var(--campo-borda); border-radius: 12px; }
+/* No iPhone, o campo de data nativo tem largura e alinhamento próprios e vaza da caixa. */
+input[type='date'] { -webkit-appearance: none; appearance: none; display: block; max-width: 100%; text-align: left; }
+input[type='date']::-webkit-date-and-time-value { margin: 0; text-align: left; }
 input::placeholder { color: var(--campo-dica); }
 input:focus, select:focus { border-color: var(--traco); outline: 3px solid color-mix(in srgb, var(--acento) 30%, transparent); outline-offset: 0; }
 input.ng-invalid.ng-touched { border-color: var(--ruim); }
@@ -109,5 +113,12 @@ dialog .topo { display: flex; justify-content: space-between; align-items: cente
 dialog form { padding: 16px 24px 24px; }
 
 @media (max-width: 860px) { .duas { grid-template-columns: minmax(0, 1fr); } }
+@media (max-width: 520px) {
+  .campos:has(input[type='date']), .campos.largos { grid-template-columns: minmax(0, 1fr); }
+  /* Com dois botões na linha, o nome ficaria espremido: valor e botões descem. */
+  .lista > li:has(> .icone ~ .icone) { flex-wrap: wrap; row-gap: 2px; }
+  .lista > li:has(> .icone ~ .icone) > .cresce { flex: 1 0 calc(100% - 51px); }
+  .lista > li:has(> .icone ~ .icone) > .valor { margin: 0 auto 0 51px; text-align: left; }
+}
 @media (max-width: 520px) { .lista > li { padding: 12px 14px; gap: 11px; } .cabeca-painel { padding: 16px 14px 6px; } .painel { border-radius: 16px; } }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }

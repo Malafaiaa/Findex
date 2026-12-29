@@ -4,7 +4,7 @@ import { NonNullableFormBuilder, ReactiveFormsModule, Validators } from '@angula
 import { RouterLink } from '@angular/router';
 import { LucideDynamicIcon } from '@lucide/angular';
 import { rendaTotal } from '../../core/calculos';
-import { mesDe, nomeMes } from '../../core/datas';
+import { listaDeMeses, mesDe, nomeMes, somarMeses } from '../../core/datas';
 import { FinancasStore } from '../../core/financas.store';
 import { Renda } from '../../core/modelos';
 import { MesPipe } from '../../compartilhado/mes.pipe';
@@ -32,6 +32,13 @@ export class Rendas {
       const { mensal, ate, data } = g.value;
       return mensal && ate && data && ate < mesDe(data) ? { fim: true } : null;
     },
+  });
+
+  protected readonly meses = computed(() => {
+    const r = this.editando();
+    const de = r ? mesDe(r.data) : somarMeses(this.mes(), -12);
+    const ate = somarMeses(this.mes(), 60);
+    return listaDeMeses(de < this.mes() ? de : this.mes(), r?.ate && r.ate > ate ? r.ate : ate);
   });
 
   protected async salvar(): Promise<void> {

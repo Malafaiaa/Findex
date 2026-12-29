@@ -34,8 +34,9 @@ export class ViagemPagina {
 
   protected readonly form = this.fb.group({
     nome: ['', [Validators.required, Validators.maxLength(60)]],
-    inicio: ['', Validators.required],
-    fim: ['', Validators.required],
+    // Já com hoje: vazio, o iPhone mostra a data de hoje como se estivesse preenchido.
+    inicio: [this.store.hoje(), Validators.required],
+    fim: [this.store.hoje(), Validators.required],
     orcamento: [null as number | null, [Validators.required, Validators.min(0)]],
     vale: [null as number | null, Validators.min(0)],
   }, { validators: (g) => (g.value.inicio && g.value.fim && g.value.fim < g.value.inicio ? { ordem: true } : null) });
@@ -70,6 +71,7 @@ export class ViagemPagina {
 
   protected abrir(v: Viagem | null): void {
     this.form.reset(v ? { ...v, vale: v.vale || null } : {});
+    this.confirmando.set(false);
     this.editando.set(v?.id ?? 'nova');
   }
 

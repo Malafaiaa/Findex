@@ -19,7 +19,7 @@
       <label>Quanto quer gastar <input type="number" inputmode="decimal" step="0.01" min="0" placeholder="0,00" formControlName="orcamento" />
         @if (form.controls.orcamento.touched && form.controls.orcamento.invalid) { <small class="ruim">Informe o valor.</small> }
         @else { <small>Cartão, Pix e dinheiro lá. Passagem e hotel já comprados ficam fora.</small> }</label>
-      <label>Saldo do vale-refeição <input type="number" inputmode="decimal" step="0.01" min="0" placeholder="0,00" formControlName="vale" />
+      <label>Saldo do VR <input type="number" inputmode="decimal" step="0.01" min="0" placeholder="0,00" formControlName="vale" />
         <small>Opcional. É contado separado.</small></label>
     </div>
     <div class="acoes">
