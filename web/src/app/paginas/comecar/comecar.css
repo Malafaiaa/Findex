@@ -5,3 +5,4 @@
 .destaque { border-color: var(--acento); background: linear-gradient(140deg, color-mix(in srgb, var(--acento) 22%, var(--painel)), var(--painel) 75%); }
 .opcoes strong { margin-top: 6px; }
 p[role='alert'] { margin-top: 16px; }
+.modelo { margin-top: 16px; }

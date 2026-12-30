@@ -11,21 +11,29 @@
       <span class="dica">{{ a.compras.length }} compras e {{ a.cartoes.length }} cartões da versão sem login. Eles passam para a sua conta.</span>
     </button>
   }
-  <button type="button" class="painel" [disabled]="enviando()" (click)="arquivo.click()">
-    <span class="selo"><svg lucideIcon="upload" aria-hidden="true"></svg></span>
-    <strong>Carregar um backup</strong>
-    <span class="dica">O arquivo .json baixado em Ajustes.</span>
-  </button>
-  <button type="button" class="painel" [disabled]="enviando()" (click)="usarExemplo()">
-    <span class="selo"><svg lucideIcon="layout-dashboard" aria-hidden="true"></svg></span>
-    <strong>Ver com dados de exemplo</strong>
-    <span class="dica">Números inventados, bons para conhecer o app.</span>
+  <button type="button" class="painel" [class.destaque]="!antigos" [disabled]="enviando()" (click)="planilha.click()">
+    <span class="selo"><svg lucideIcon="chart-column" aria-hidden="true"></svg></span>
+    <strong>Trazer uma planilha</strong>
+    <span class="dica">Excel ou CSV com contas, rendas ou compras. Você confere tudo antes de salvar.</span>
   </button>
   <button type="button" class="painel" [disabled]="enviando()" (click)="doZero()">
     <span class="selo"><svg lucideIcon="plus" aria-hidden="true"></svg></span>
     <strong>Começar do zero</strong>
     <span class="dica">Você cadastra saldo, renda e cartões em Ajustes.</span>
   </button>
+  <button type="button" class="painel" [disabled]="enviando()" (click)="usarExemplo()">
+    <span class="selo"><svg lucideIcon="layout-dashboard" aria-hidden="true"></svg></span>
+    <strong>Ver com dados de exemplo</strong>
+    <span class="dica">Números inventados, bons para conhecer o app.</span>
+  </button>
+  <button type="button" class="painel" [disabled]="enviando()" (click)="arquivo.click()">
+    <span class="selo"><svg lucideIcon="upload" aria-hidden="true"></svg></span>
+    <strong>Carregar um backup</strong>
+    <span class="dica">Já usava o FinDex? Escolha o arquivo .json baixado em Ajustes.</span>
+  </button>
 </div>
+<p class="dica modelo">Quer montar uma planilha? <a href="modelo-findex.xlsx" download>Baixe o modelo</a>.</p>
+<input #planilha type="file" hidden (change)="lerPlanilha($event)" />
+<app-revisar-planilha (salva)="planilhaSalva()" />
 <input #arquivo type="file" accept=".json,application/json" hidden (change)="carregar($event)" />
 @if (erro()) { <p class="ruim" role="alert">{{ erro() }}</p> }

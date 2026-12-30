@@ -1,4 +1,5 @@
 import { strFromU8, unzipSync } from 'fflate';
+import { textoDoArquivo } from './ofx';
 
 /** Datas chegam como AAAA-MM-DD. */
 export type Celula = string | number | boolean | null;
@@ -124,4 +125,12 @@ export function lerCsv(texto: string, nome = 'CSV'): Aba[] {
   }
   fechar();
   return [{ nome, linhas: linhas.slice(0, MAX_LINHAS).map((l) => l.map((x) => x || null)) }];
+}
+
+/** Abre um .xlsx ou .csv. null = o arquivo não é uma planilha. */
+export async function abrirPlanilha(arquivo: File): Promise<Aba[] | null> {
+  const bytes = await arquivo.arrayBuffer();
+  if (pareceXls(bytes)) throw new Error('Esse é o formato antigo do Excel. Abra e salve como .xlsx.');
+  if (pareceXlsx(bytes)) return lerXlsx(bytes);
+  return /\.(csv|tsv)$/i.test(arquivo.name) ? lerCsv(textoDoArquivo(bytes), arquivo.name.replace(/\.\w+$/, '')) : null;
 }

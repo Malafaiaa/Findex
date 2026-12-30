@@ -1,4 +1,4 @@
-import { Compra, Estado, Mes } from './modelos';
+import { Dia, Compra, Estado, Mes } from './modelos';
 
 let n = 0;
 function compra(
@@ -34,3 +34,10 @@ export const DADOS_EXEMPLO: Estado = {
   recebimentos: [],
   contas: [],
 };
+
+/** Conta que começa do zero. O cartão é um exemplo para a pessoa trocar em Ajustes. */
+export const estadoInicial = (hoje: Dia): Estado => ({
+  compras: [], assinaturas: [], faturasPagas: [], categorias: [], totaisBanco: [], rendas: [], viagens: [], orcamentos: [], recebimentos: [], contas: [],
+  cartoes: [{ id: crypto.randomUUID(), nome: 'Meu cartão', limite: 0, diaFechamento: 25, diaVencimento: 5, cor: '#a855f7' }],
+  ajustes: { saldo: 0, dataSaldo: hoje, salario: 0, vale: 0, diaVale: 15, meta: 0 },
+});

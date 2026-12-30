@@ -1,16 +1,18 @@
-import { Component, inject, signal } from '@angular/core';
+import { Component, inject, signal, viewChild } from '@angular/core';
 import { Router } from '@angular/router';
 import { LucideDynamicIcon } from '@lucide/angular';
-import { DADOS_EXEMPLO } from '../../core/dados-exemplo';
+import { DADOS_EXEMPLO, estadoInicial } from '../../core/dados-exemplo';
 import { apagarDadosDesteNavegador, dadosDesteNavegador, lerBackup } from '../../core/dados-locais';
 import { FinancasStore } from '../../core/financas.store';
 import { Estado } from '../../core/modelos';
 import { SessaoService } from '../../core/sessao.service';
+import { abrirPlanilha } from '../../core/xlsx';
+import { RevisarPlanilha } from '../../compartilhado/revisar-planilha';
 
 /** Primeira vez na conta: de onde vêm os dados. */
 @Component({
   selector: 'app-comecar',
-  imports: [LucideDynamicIcon],
+  imports: [LucideDynamicIcon, RevisarPlanilha],
   templateUrl: './comecar.html',
   styleUrl: './comecar.css',
 })
@@ -18,6 +20,7 @@ export class Comecar {
   private readonly store = inject(FinancasStore);
   private readonly router = inject(Router);
   protected readonly nome = inject(SessaoService).usuario()?.nome ?? '';
+  private readonly planilha = viewChild.required(RevisarPlanilha);
   protected readonly antigos = dadosDesteNavegador();
   protected readonly erro = signal('');
   protected readonly enviando = signal(false);
@@ -27,12 +30,25 @@ export class Comecar {
   };
   protected usarExemplo = () => this.usar(DADOS_EXEMPLO);
 
-  protected doZero = () =>
-    this.usar({
-      compras: [], assinaturas: [], faturasPagas: [], categorias: [], totaisBanco: [], rendas: [], viagens: [], orcamentos: [], recebimentos: [], contas: [],
-      cartoes: [{ id: crypto.randomUUID(), nome: 'Meu cartão', limite: 0, diaFechamento: 25, diaVencimento: 5, cor: '#a855f7' }],
-      ajustes: { saldo: 0, dataSaldo: this.store.hoje(), salario: 0, vale: 0, diaVale: 15, meta: 0 },
-    }, '/ajustes');
+  protected doZero = () => this.usar(estadoInicial(this.store.hoje()), '/ajustes');
+
+  protected async lerPlanilha(evento: Event): Promise<void> {
+    const campo = evento.target as HTMLInputElement;
+    const arquivo = campo.files?.[0];
+    if (!arquivo) return;
+    this.erro.set('');
+    try {
+      const abas = await abrirPlanilha(arquivo);
+      if (!abas) throw new Error('Esse arquivo não é uma planilha. Escolha um .xlsx ou .csv.');
+      this.planilha().abrir(abas);
+    } catch (e) {
+      this.erro.set((e as Error).message);
+    }
+    campo.value = '';
+  }
+
+  /** Vai para onde a pessoa reconhece a planilha dela. */
+  protected planilhaSalva = () => this.router.navigateByUrl(this.store.dados().contas.length ? '/contas' : '/');
 
   protected async carregar(evento: Event): Promise<void> {
     const campo = evento.target as HTMLInputElement;

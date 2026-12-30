@@ -1,9 +1,10 @@
 import { CurrencyPipe, DatePipe } from '@angular/common';
-import { Component, ElementRef, computed, inject, signal, viewChild } from '@angular/core';
+import { Component, ElementRef, computed, inject, output, signal, viewChild } from '@angular/core';
 import { LucideDynamicIcon } from '@lucide/angular';
 import { centavos, faturaDaCompra, proximaFatura } from '../core/calculos';
 import { sugerirCategoria } from '../core/categoria-automatica';
 import { normal } from '../core/conferir';
+import { estadoInicial } from '../core/dados-exemplo';
 import { diaNoMes, mesDe } from '../core/datas';
 import { FinancasStore } from '../core/financas.store';
 import { CompraLida, Leitura, lerPlanilha, saldoAtual } from '../core/planilha';
@@ -24,6 +25,7 @@ export class RevisarPlanilha {
   protected readonly store = inject(FinancasStore);
   protected readonly dono = inject(SessaoService).usuario;
   private readonly janela = viewChild.required<ElementRef<HTMLDialogElement>>('janela');
+  readonly salva = output<void>();
   protected readonly leitura = signal<Leitura | null>(null);
   protected readonly salvando = signal(false);
   protected readonly erro = signal('');
@@ -196,14 +198,20 @@ export class RevisarPlanilha {
     }
     const { contas, rendas, compras } = this.montado();
     const saldo = this.saldo();
+    const texto = `Planilha importada: ${this.resumo()}.`;
+    const envio = { contas, rendas, compras, saldo: this.usarSaldo() && saldo && this.diaSaldo() ? { valor: saldo.valor, dia: this.diaSaldo() } : null };
     this.salvando.set(true);
-    const ok = await this.store.importarPlanilha(
-      { contas, rendas, compras, saldo: this.usarSaldo() && saldo && this.diaSaldo() ? { valor: saldo.valor, dia: this.diaSaldo() } : null },
-      `Planilha importada: ${this.resumo()}.`);
+    // Conta nova: precisa existir antes de receber os lançamentos.
+    const pronta = !this.store.vazio() || (await this.store.importar(estadoInicial(this.store.hoje())));
+    const ok = pronta && await this.store.importarPlanilha(envio, texto);
     this.salvando.set(false);
     this.falhou.set(!ok);
-    if (ok) this.janela().nativeElement.close();
-    else this.erro.set('Não foi possível salvar. Nada mudou.');
+    if (ok) {
+      this.janela().nativeElement.close();
+      this.salva.emit();
+    } else {
+      this.erro.set('Não foi possível salvar. Tente de novo.');
+    }
   }
 
   private categoria(c: CompraLida): string {

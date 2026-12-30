@@ -6,7 +6,7 @@ import { Importacao, lerImportacao } from '../core/importar';
 import { pareceOfx, textoDoArquivo } from '../core/ofx';
 import { PdfComSenha, parecePdf, textoDoPdf } from '../core/pdf';
 import { MesPipe } from './mes.pipe';
-import { lerCsv, lerXlsx, pareceXls, pareceXlsx } from '../core/xlsx';
+import { abrirPlanilha } from '../core/xlsx';
 import { RevisarOfx } from './revisar-ofx';
 import { RevisarPlanilha } from './revisar-planilha';
 
@@ -106,13 +106,12 @@ export class ImportarCompras {
       this.pdf.set(bytes);
       return this.lerPdf('');
     }
-    const csv = /\.(csv|tsv)$/i.test(arquivo.name);
-    if (!csv && !pareceXlsx(bytes) && !pareceXls(bytes)) return this.colar(textoDoArquivo(bytes));
     this.erro.set('');
     this.dados.set(null);
     try {
-      if (pareceXls(bytes)) throw new Error('Esse é o formato antigo do Excel. Abra e salve como .xlsx.');
-      this.planilha().abrir(csv ? lerCsv(textoDoArquivo(bytes), arquivo.name.replace(/\.\w+$/, '')) : lerXlsx(bytes));
+      const abas = await abrirPlanilha(arquivo);
+      if (!abas) return this.colar(textoDoArquivo(bytes));
+      this.planilha().abrir(abas);
       this.janela().nativeElement.close();
     } catch (e) {
       this.erro.set((e as Error).message);
