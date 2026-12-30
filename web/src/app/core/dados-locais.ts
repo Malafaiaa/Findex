@@ -10,7 +10,7 @@ export function lerBackup(texto: string | null): Estado | null {
     const ok = !!e && Array.isArray(e.cartoes) && e.cartoes.length > 0 && Array.isArray(e.compras) &&
       Array.isArray(e.assinaturas) && typeof e.ajustes?.saldo === 'number';
     return ok ? { ...e, faturasPagas: e.faturasPagas ?? [], categorias: e.categorias ?? [], totaisBanco: e.totaisBanco ?? [], rendas: e.rendas ?? [], viagens: e.viagens ?? [],
-      orcamentos: e.orcamentos ?? [], recebimentos: e.recebimentos ?? [] } : null;
+      orcamentos: e.orcamentos ?? [], recebimentos: e.recebimentos ?? [], contas: e.contas ?? [] } : null;
   } catch {
     return null;
   }

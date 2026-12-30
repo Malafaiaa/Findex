@@ -1,12 +1,12 @@
 import { Injectable, computed, inject, signal } from '@angular/core';
 import { Observable, firstValueFrom } from 'rxjs';
-import { ApiService, EstadoSalvo, mensagemDeErro } from './api.service';
+import { ApiService, EnvioPlanilha, EstadoSalvo, mensagemDeErro } from './api.service';
 import { aPagar, centavos, limiteUsado, menorSaldo, projetar, proximaFatura, valorPago } from './calculos';
 import { paraDia } from './datas';
-import { Ajustes, Assinatura, CATEGORIAS, Cartao, Categoria, Compra, Estado, ICONES_CATEGORIA, Mes, Orcamento, Recebimento, Renda, TotalBanco, Viagem, VISUAL_CATEGORIA } from './modelos';
+import { Ajustes, Assinatura, CATEGORIAS, Cartao, Categoria, Compra, Conta, Estado, ICONES_CATEGORIA, Mes, Orcamento, Recebimento, Renda, TotalBanco, Viagem, VISUAL_CATEGORIA } from './modelos';
 
 const VAZIO: Estado = {
-  cartoes: [], compras: [], assinaturas: [], faturasPagas: [], categorias: [], totaisBanco: [], rendas: [], viagens: [], orcamentos: [], recebimentos: [],
+  cartoes: [], compras: [], assinaturas: [], faturasPagas: [], categorias: [], totaisBanco: [], rendas: [], viagens: [], orcamentos: [], recebimentos: [], contas: [],
   ajustes: { saldo: 0, dataSaldo: paraDia(new Date()), salario: 0, vale: 0, diaVale: 15, meta: 0 },
 };
 
@@ -173,6 +173,35 @@ export class FinancasStore {
   /** Valor zero apaga o orçamento. */
   salvarOrcamento(o: Orcamento): Promise<boolean> {
     return this.enviar(this.api.salvarOrcamento(o));
+  }
+
+  salvarConta(c: Conta): Promise<boolean> {
+    this.aviso.set(null);
+    return this.enviar(this.api.salvarConta(c));
+  }
+
+  async removerConta(c: Conta): Promise<void> {
+    const ok = await this.enviar(this.api.removerConta(c.id));
+    if (ok) this.avisar(`"${c.nome}" foi excluída.`, () => this.enviar(this.api.importarPlanilha({ contas: [c], rendas: [], compras: [], saldo: null, tirar: [] })));
+  }
+
+  async marcarConta(c: Conta, paga: boolean): Promise<void> {
+    const [ir, voltar] = paga ? [this.api.pagarConta, this.api.desmarcarConta] : [this.api.desmarcarConta, this.api.pagarConta];
+    const ok = await this.enviar(ir(c.id));
+    if (ok) this.avisar(paga ? `${c.nome}: paga.` : `${c.nome}: em aberto.`, () => this.enviar(voltar(c.id)));
+  }
+
+  /** Grava o que veio da planilha (ou contas copiadas de outro mês). O aviso traz o "Desfazer". */
+  async importarPlanilha(p: Omit<EnvioPlanilha, 'tirar'>, texto: string): Promise<boolean> {
+    const e = this.estado();
+    const ids = new Set([...p.contas, ...p.rendas, ...p.compras].map((x) => x.id));
+    const antes = {
+      contas: e.contas.filter((x) => ids.has(x.id)), rendas: e.rendas.filter((x) => ids.has(x.id)), compras: e.compras.filter((x) => ids.has(x.id)),
+      saldo: p.saldo && { valor: e.ajustes.saldo, dia: e.ajustes.dataSaldo },
+    };
+    const ok = await this.enviar(this.api.importarPlanilha({ ...p, tirar: [] }));
+    if (ok) this.avisar(texto, () => this.enviar(this.api.importarPlanilha({ ...antes, tirar: [...ids] })));
+    return ok;
   }
 
   salvarRecebimento(r: Recebimento): Promise<boolean> {

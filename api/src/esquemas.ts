@@ -26,6 +26,10 @@ export const assinatura = z.object({
   id, nome: texto(60), cartaoId: id, valor: maiorQueZero, diaCobranca: diaDoMes.nullable(),
   inicio: mes.nullable().default(null), fim: mes.nullable().default(null), pulos: z.array(mes).max(120).default([]),
 }).refine((a) => !a.inicio || !a.fim || a.fim >= a.inicio, 'o fim não pode ser antes do início');
+export const conta = z.object({
+  id, nome: texto(60), mes, dia: diaDoMes.nullable().default(null), valor: maiorQueZero,
+  origem: z.enum(['salario', 'vale']).nullable().default(null), paga: z.boolean().default(false), descontada: z.boolean().default(false),
+});
 /** Zero apaga o orçamento da categoria. */
 export const orcamento = z.object({ categoria: texto(40), valor: positivo });
 export const recebimento = z.object({ id, pessoa: texto(60), valor: maiorQueZero, data: z.iso.date() });
@@ -58,6 +62,7 @@ export const estado = z.object({
   viagens: z.array(viagem).max(100).default([]),
   orcamentos: z.array(orcamento).max(200).default([]),
   recebimentos: z.array(recebimento).max(2000).default([]),
+  contas: z.array(conta).max(5000).default([]),
 });
 /** Entram todas as compras ou nenhuma. `tirar` são ids que saem junto. */
 export const lote = z.object({ compras: z.array(compra).max(500), tirar: z.array(id).max(500).default([]) });
@@ -81,6 +86,8 @@ export type Compra = z.output<typeof compra>;
 export type Categoria = z.output<typeof categoria>;
 export type Assinatura = z.output<typeof assinatura>;
 export type Renda = z.output<typeof renda>;
+export type Planilha = z.output<typeof planilha>;
+export type Conta = z.output<typeof conta>;
 export type Orcamento = z.output<typeof orcamento>;
 export type Recebimento = z.output<typeof recebimento>;
 export type Viagem = z.output<typeof viagem>;
@@ -89,3 +96,10 @@ export type TotalBanco = z.output<typeof totalBanco>;
 export type Estado = z.output<typeof estado>;
 /** Conta nova ainda não tem ajustes nem cartões. */
 export type EstadoSalvo = Omit<Estado, 'ajustes'> & { ajustes: Ajustes | null };
+
+/** O que veio de uma planilha. `tirar` serve para desfazer. */
+export const planilha = z.object({
+  contas: z.array(conta).max(2000).default([]), rendas: z.array(renda).max(300).default([]), compras: z.array(compra).max(2000).default([]),
+  saldo: z.object({ valor: dinheiro, dia: z.iso.date() }).nullable().default(null),
+  tirar: z.array(id).max(5000).default([]),
+});

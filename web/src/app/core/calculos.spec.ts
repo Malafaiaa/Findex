@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { aPagar, faturaDaCompra, gastosPorCategoria, itensFatura, limiteUsado, menorSaldo, projetar, rendaTotal, simular, valorFatura } from './calculos';
 import { DADOS_EXEMPLO as D } from './dados-exemplo';
 import { adiantarFimDeSemana, diaNoMes } from './datas';
-import { Compra, Estado, Renda } from './modelos';
+import { Compra, Conta, Estado, Renda } from './modelos';
 
 const cartao = (id: string) => D.cartoes.find((c) => c.id === id)!;
 const picpay = { ...cartao('azul'), diaFechamento: 29 };
@@ -107,5 +107,20 @@ describe('simulador', () => {
   });
   it('mostra os juros do parcelamento', () => {
     expect(simular(D, compra(110, 5), 500, '2026-12-27').juros).toBe(50);
+  });
+});
+
+describe('contas fora do cartão', () => {
+  const conta = (c: Partial<Conta>): Conta => ({ id: 'c', nome: 'Luz', mes: '2027-01', dia: 10, valor: 100, origem: null, paga: false, descontada: false, ...c });
+  const datas = (...contas: Conta[]) => projetar({ ...D, contas }).filter((x) => x.conta).map((x) => [x.data, x.valor]);
+  it('em aberto entram na previsão; pagas não', () => {
+    expect(datas(conta({}), conta({ id: 'p', paga: true }))).toEqual([['2027-01-10', -100]]);
+  });
+  it('vencida e não paga ainda sai do saldo, no dia seguinte a ele', () => {
+    expect(D.ajustes.dataSaldo).toBe('2026-12-31');
+    expect(datas(conta({ mes: '2026-12' }))).toEqual([['2027-01-01', -100]]);
+  });
+  it('sem o dia, vale o começo do mês', () => {
+    expect(datas(conta({ mes: '2027-02', dia: null }))).toEqual([['2027-02-01', -100]]);
   });
 });

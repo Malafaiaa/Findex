@@ -75,6 +75,19 @@ No Dashboard, em **Planejar uma viagem**. Compras do cartão com data dentro da 
 - **Estorno e 1ª parcela diferente:** também em **Mais opções** da compra.
 - **Assinatura:** tem primeira e última fatura. Se não veio em um mês, marque na própria fatura.
 
+## Contas do mês
+
+Contas fora do cartão, como aluguel e luz, ficam em **Contas do mês**. Marcar como paga tira o valor do saldo; as em aberto entram na previsão. Todo mês dá para copiar as contas do mês anterior.
+
+## Importar planilha
+
+Em **Importar**, escolha um `.xlsx` ou `.csv`. Tudo é lido no aparelho e revisado antes de salvar.
+
+- **Uma aba por mês** (Janeiro27, fev/2027), com blocos de contas (nome, valor, pago), saldos e recebimentos.
+- **Uma linha por lançamento**, com títulos como Compra, Valor, Cartão, Parcelas e Data. O modelo está em `web/public/modelo-findex.xlsx`.
+
+Importar de novo atualiza as contas em vez de repetir. O leitor fica em `web/src/app/core/planilha.ts` e `xlsx.ts`.
+
 ## Importar por texto ou PDF
 
 Em **Importar**, cole o texto da fatura ou escolha o PDF. O PDF é lido no aparelho, inclusive com senha: nada é enviado. Depois a revisão é a mesma do OFX. O leitor fica em `web/src/app/core/texto-fatura.ts`. Se a fatura do seu banco sair errada, copie um trecho para `texto-fatura.spec.ts` e ajuste.
@@ -113,7 +126,7 @@ Para colocar um tema fixo no código, copie um bloco em `web/src/app/temas/lista
 npm test
 ```
 
-São 43 testes da API (login próprio e pelo Neon, isolamento entre pessoas, pagamentos, backup, Open Finance) e 110 do site (contas, importação, OFX, Open Finance e contraste dos temas).
+São 45 testes da API (login próprio e pelo Neon, isolamento entre pessoas, pagamentos, backup, Open Finance) e 126 do site (contas, importação, OFX, Open Finance e contraste dos temas).
 
 ## Colocar online
 

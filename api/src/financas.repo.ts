@@ -1,6 +1,6 @@
 import type { Banco, Conexao } from './banco/banco.ts';
 import { ErroHttp } from './erros.ts';
-import type { Ajustes, Assinatura, Cartao, Categoria, Compra, Estado, EstadoSalvo, Orcamento, Recebimento, Renda, TotalBanco, Viagem } from './esquemas.ts';
+import type { Ajustes, Assinatura, Cartao, Categoria, Compra, Estado, Conta, EstadoSalvo, Orcamento, Planilha, Recebimento, Renda, TotalBanco, Viagem } from './esquemas.ts';
 
 const centavos = (n: number) => Math.round(n * 100) / 100;
 
@@ -27,6 +27,8 @@ export async function lerEstado(c: Conexao, uid: string): Promise<EstadoSalvo> {
   const orcamentos = await c.query('select categoria, valor from orcamentos where usuario_id = $1 order by categoria', [uid]);
   const recebimentos = await c.query(
     `select id, pessoa, valor, to_char(data, 'YYYY-MM-DD') as dia from recebimentos where usuario_id = $1 order by data desc, id`, [uid]);
+  const contas = await c.query(
+    'select id, nome, mes, dia, valor, origem, paga, descontada from contas where usuario_id = $1 order by mes, ordem', [uid]);
   return {
     ajustes: a ? {
       saldo: Number(a['saldo']), dataSaldo: a['data_saldo'], salario: Number(a['salario']),
@@ -59,6 +61,10 @@ export async function lerEstado(c: Conexao, uid: string): Promise<EstadoSalvo> {
       gastos: x['gastos'], fora: x['fora'],
     })),
     orcamentos: orcamentos.map((x) => ({ categoria: x['categoria'], valor: Number(x['valor']) })),
+    contas: contas.map((x) => ({
+      id: x['id'], nome: x['nome'], mes: x['mes'], dia: x['dia'], valor: Number(x['valor']), origem: x['origem'],
+      paga: x['paga'], descontada: x['descontada'],
+    })),
     recebimentos: recebimentos.map((x) => ({ id: x['id'], pessoa: x['pessoa'], valor: Number(x['valor']), data: x['dia'] })),
   };
 }
@@ -105,6 +111,60 @@ export async function removerCategoria(c: Conexao, uid: string, id: string): Pro
 async function trocarCategoria(c: Conexao, uid: string, de: string, para: string): Promise<void> {
   await c.query('update compras set categoria = $3 where usuario_id = $1 and categoria = $2', [uid, de, para]);
   await c.query('update orcamentos set categoria = $3 where usuario_id = $1 and categoria = $2', [uid, de, para]);
+}
+
+/** Saldo novo: o que foi pago antes já saiu dele. */
+async function esquecerDescontos(c: Conexao, uid: string): Promise<void> {
+  await c.query('update faturas_pagas set descontada = false where usuario_id = $1', [uid]);
+  await c.query('update contas set descontada = false where usuario_id = $1', [uid]);
+}
+
+export async function salvarConta(c: Conexao, uid: string, x: Conta): Promise<void> {
+  await c.query(
+    `insert into contas (usuario_id, id, nome, mes, dia, valor, origem, paga, descontada) values ($1, $2, $3, $4, $5, $6, $7, $8, $9)
+     on conflict (usuario_id, id) do update set nome = excluded.nome, mes = excluded.mes, dia = excluded.dia, valor = excluded.valor,
+       origem = excluded.origem, paga = excluded.paga, descontada = excluded.descontada`,
+    [uid, x.id, x.nome, x.mes, x.dia, x.valor, x.origem, x.paga, x.paga && x.descontada]);
+}
+
+/** Salva o que a pessoa digitou. Pagamento e saldo só mudam por marcarConta; se o valor de uma conta paga mudar, o saldo acompanha. */
+export async function editarConta(b: Banco, uid: string, x: Conta): Promise<void> {
+  await b.transacao(async (c) => {
+    const antes = (await travar(c, uid)).contas.find((y) => y.id === x.id);
+    await salvarConta(c, uid, { ...x, paga: antes?.paga ?? false, descontada: antes?.descontada ?? false });
+    if (antes?.descontada) await mudarSaldo(c, uid, antes.valor - x.valor);
+  });
+}
+
+/** Marca ou desmarca como paga, tirando ou devolvendo o valor do saldo. */
+export async function marcarConta(b: Banco, uid: string, id: string, paga: boolean): Promise<void> {
+  await b.transacao(async (c) => {
+    const x = (await travar(c, uid)).contas.find((y) => y.id === id);
+    if (!x) throw new ErroHttp(404, 'Conta não encontrada.');
+    if (x.paga === paga) return;
+    await salvarConta(c, uid, { ...x, paga, descontada: paga });
+    if (paga || x.descontada) await mudarSaldo(c, uid, paga ? -x.valor : x.valor);
+  });
+}
+
+const mudarSaldo = (c: Conexao, uid: string, quanto: number) =>
+  c.query('update ajustes set saldo = saldo + $2 where usuario_id = $1', [uid, centavos(quanto)]);
+
+/** Grava tudo o que veio da planilha, ou nada. */
+export async function importarPlanilha(b: Banco, uid: string, p: Planilha): Promise<void> {
+  await b.transacao(async (c) => {
+    await travar(c, uid);
+    for (const tabela of ['contas', 'rendas', 'compras']) {
+      await c.query(`delete from ${tabela} where usuario_id = $1 and id = any($2::text[])`, [uid, p.tirar]);
+    }
+    if (p.saldo) {
+      await c.query('update ajustes set saldo = $2, data_saldo = $3 where usuario_id = $1', [uid, p.saldo.valor, p.saldo.dia]);
+      await esquecerDescontos(c, uid);
+    }
+    for (const x of p.contas) await salvarConta(c, uid, x);
+    for (const x of p.rendas.toReversed()) await salvarRenda(c, uid, x);
+    for (const x of p.compras.toReversed()) await salvarCompra(c, uid, x);
+  });
 }
 
 export async function salvarOrcamento(c: Conexao, uid: string, x: Orcamento): Promise<void> {
@@ -183,7 +243,7 @@ export async function salvarAjustes(b: Banco, uid: string, ajustes: Ajustes, car
     for (const [i, x] of cartoes.entries()) await gravarCartao(c, uid, x, i);
     if (atual.ajustes && (atual.ajustes.saldo !== ajustes.saldo || atual.ajustes.dataSaldo !== ajustes.dataSaldo)) {
       // Quem digita um saldo novo já descontou o que pagou.
-      await c.query('update faturas_pagas set descontada = false where usuario_id = $1', [uid]);
+      await esquecerDescontos(c, uid);
     }
     await gravarAjustes(c, uid, ajustes);
   });
@@ -200,6 +260,7 @@ export async function substituirTudo(b: Banco, uid: string, e: Estado): Promise<
     await c.query('delete from viagens where usuario_id = $1', [uid]);
     await c.query('delete from orcamentos where usuario_id = $1', [uid]);
     await c.query('delete from recebimentos where usuario_id = $1', [uid]);
+    await c.query('delete from contas where usuario_id = $1', [uid]);
     for (const x of e.rendas.toReversed()) await salvarRenda(c, uid, x);
     for (const x of e.categorias) await salvarCategoria(c, uid, x);
     for (const [i, x] of e.cartoes.entries()) await gravarCartao(c, uid, x, i);
@@ -211,6 +272,7 @@ export async function substituirTudo(b: Banco, uid: string, e: Estado): Promise<
     for (const x of e.viagens) await salvarViagem(c, uid, x);
     for (const x of e.orcamentos) await salvarOrcamento(c, uid, x);
     for (const x of e.recebimentos) await salvarRecebimento(c, uid, x);
+    for (const x of e.contas) await salvarConta(c, uid, x);
     await gravarAjustes(c, uid, e.ajustes);
   });
 }

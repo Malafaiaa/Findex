@@ -18,6 +18,7 @@ export const routes: Routes = [
       { path: 'assinaturas', title: 'Assinaturas | FinDex', loadComponent: () => import('./paginas/assinaturas/assinaturas').then((m) => m.Assinaturas) },
       { path: 'rendas', title: 'Rendas | FinDex', loadComponent: () => import('./paginas/rendas/rendas').then((m) => m.Rendas) },
       { path: 'viagem', title: 'Viagem | FinDex', loadComponent: () => import('./paginas/viagem/viagem').then((m) => m.ViagemPagina) },
+      { path: 'contas', title: 'Contas | FinDex', loadComponent: () => import('./paginas/contas/contas').then((m) => m.Contas) },
       { path: 'orcamento', title: 'Orçamento | FinDex', loadComponent: () => import('./paginas/orcamento/orcamento').then((m) => m.OrcamentoPagina) },
       { path: 'quem-me-deve', title: 'Quem me deve | FinDex', loadComponent: () => import('./paginas/quem-deve/quem-deve').then((m) => m.QuemDeve) },
       { path: 'temas', title: 'Temas | FinDex', loadComponent: () => import('./paginas/temas/temas').then((m) => m.Temas) },

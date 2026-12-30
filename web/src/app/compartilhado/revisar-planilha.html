@@ -1,0 +1,94 @@
+<dialog #janela aria-labelledby="titulo-planilha">
+  <div class="topo">
+    <h2 id="titulo-planilha">Conferir planilha</h2>
+    <button type="button" class="icone" aria-label="Fechar" (click)="janela.close()"><svg lucideIcon="x" aria-hidden="true"></svg></button>
+  </div>
+  @if (leitura(); as l) {
+    <div class="corpo">
+      <p>Vai entrar na conta de <strong>{{ dono()?.nome }}</strong>. Escolha o que trazer; nada muda até confirmar.</p>
+
+      @if (l.avisos.length) {
+        <details class="avisos">
+          <summary>{{ l.avisos.length === 1 ? '1 ponto' : l.avisos.length + ' pontos' }} para olhar na planilha</summary>
+          @for (a of l.avisos; track a) { <p>{{ a }}</p> }
+        </details>
+      }
+
+      @if (saldo(); as s) {
+        <section>
+          <label class="marcar"><input type="checkbox" [checked]="usarSaldo()" (change)="usarSaldo.set(!usarSaldo())" /> <span><strong>Trocar o saldo para {{ s.valor | currency }}</strong><small>{{ s.nomes.join(' + ') }}{{ s.mes ? ', ' + (s.mes | mes) : '' }}</small></span></label>
+          @if (usarSaldo()) { <label>Esse saldo é de que dia? <input type="date" [value]="diaSaldo()" (change)="diaSaldo.set($any($event.target).value)" /></label> }
+        </section>
+      }
+
+      @if (meses().length) {
+        <section>
+          <h3>Contas do mês</h3>
+          @for (m of meses(); track m.mes) {
+            <div class="linha">
+              <label class="marcar"><input type="checkbox" [checked]="!mesesFora().has(m.mes)" (change)="alternar('mesesFora', m.mes)" /> <span><strong>{{ m.mes | mes }}</strong><small>{{ m.contas.length }} contas{{ m.pagas ? ', ' + m.pagas + ' pagas' : '' }}</small></span></label>
+              <b>{{ m.total | currency }}</b>
+            </div>
+            <details>
+              <summary>Ver contas</summary>
+              <ul>@for (c of m.contas; track $index) { <li><span>{{ c.nome }}@if (c.paga) { <small>paga</small> }</span><b>{{ c.valor | currency }}</b></li> }</ul>
+            </details>
+          }
+          @for (o of semDia(); track o.chave) {
+            <label>{{ o.nome }}: que dia costuma pagar?
+              <input type="number" inputmode="numeric" min="1" max="31" placeholder="Dia do mês" [class.falta]="erro() && !dias()[o.chave]" [value]="dias()[o.chave] ?? ''" (input)="mudarDia(o.chave, $any($event.target).value)" />
+            </label>
+          }
+          @if (l.semValor) { <p class="dica">{{ l.semValor }} linhas estão sem valor na planilha e ficam de fora. Preencha depois e importe de novo.</p> }
+        </section>
+      }
+
+      @if (rendas().length) {
+        <section>
+          <h3>Dinheiro que entra</h3>
+          @if (rendaRepetida()) { <p class="alerta">Você já tem salário ou vale em Ajustes. Desmarque aqui o que for o mesmo, senão conta duas vezes.</p> }
+          @for (r of rendas(); track r.nome) {
+            <div class="linha">
+              <label class="marcar"><input type="checkbox" [checked]="!rendasFora().has(r.nome)" (change)="alternar('rendasFora', r.nome)" /> <span><strong>{{ r.nome }}</strong>
+                <small>@for (i of r.itens; track $index) { {{ i.valor | currency }}{{ i.data ? ' em ' + (i.data | date: 'dd/MM') : i.mes ? ' em ' + (i.mes | mes) : '' }}<br /> }</small></span></label>
+              @if (r.pedeDia && !rendasFora().has(r.nome)) {
+                <input class="dia" type="number" inputmode="numeric" min="1" max="31" placeholder="Dia" [attr.aria-label]="'Dia em que cai: ' + r.nome" [class.falta]="erro() && !dias()[r.chave]" [value]="dias()[r.chave] ?? ''" (input)="mudarDia(r.chave, $any($event.target).value)" />
+              }
+            </div>
+          }
+        </section>
+      }
+
+      @if (grupos().length) {
+        <section>
+          <h3>Compras no cartão</h3>
+          @for (g of grupos(); track g.nome) {
+            <label><span><strong>{{ g.nome }}</strong>: {{ g.itens.length }} compras, {{ g.total | currency }}</span>
+              <select (change)="escolherCartao(g, $any($event.target).value)">
+                <option value="" [selected]="!cartaoDe()[g.nome]">Não trazer</option>
+                @for (c of store.cartoes(); track c.id) { <option [value]="c.id" [selected]="cartaoDe()[g.nome] === c.id">Foram no {{ c.nome }}</option> }
+              </select>
+              @if (g.pessoa) { <small>Entram em Quem me deve, no nome de {{ g.pessoa }}.</small> }
+            </label>
+            <details>
+              <summary>Ver compras</summary>
+              <ul>@for (c of g.itens; track $index) { <li><span>{{ c.nome }}<small>{{ c.data ? (c.data | date: 'dd/MM/yyyy') : 'sem data' }}</small></span><b>{{ c.parcelas > 1 ? c.parcelas + 'x ' : '' }}{{ c.valor | currency }}</b></li> }</ul>
+            </details>
+          }
+          @if (!store.cartoes().length) { <p class="dica">Cadastre um cartão em Ajustes para trazer essas compras.</p> }
+        </section>
+      }
+
+      @if (l.fora.length) { <p class="dica">Não entendi e deixei de fora: {{ l.fora.join(', ') }}.</p> }
+      @if (iguais()) { <p class="dica">{{ iguais() }} já estavam no app e ficam como estão.</p> }
+    </div>
+    <div class="rodape">
+      @if (erro() && (faltaDia().length || falhou())) { <p class="ruim" role="alert">{{ erro() }}</p> }
+      <p class="dica">{{ resumo() ? 'Entram: ' + resumo() + '.' : 'Nada novo para trazer.' }}</p>
+      <div class="acoes">
+        @if (resumo() || faltaDia().length) { <button type="button" class="botao" [disabled]="salvando()" (click)="confirmar()">{{ salvando() ? 'Aguarde...' : 'Confirmar' }}</button> }
+        <button type="button" class="botao leve" (click)="janela.close()">{{ resumo() ? 'Cancelar' : 'Fechar' }}</button>
+      </div>
+    </div>
+  }
+</dialog>

@@ -2,8 +2,8 @@ import { CurrencyPipe, DatePipe } from '@angular/common';
 import { Component, computed, inject, linkedSignal, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { LucideDynamicIcon } from '@lucide/angular';
-import { assinaturaNoMes, centavos, gastosPorCategoria, usoDosOrcamentos, valorFatura, vencimentosPerto } from '../../core/calculos';
-import { diaNoMes, mesDe, somarMeses } from '../../core/datas';
+import { assinaturaNoMes, centavos, diaDaConta, gastosPorCategoria, usoDosOrcamentos, valorFatura, vencimentosPerto } from '../../core/calculos';
+import { diaNoMes, diasAte, mesDe, somarMeses } from '../../core/datas';
 import { resumirViagem, viagemPrincipal } from '../../core/viagem';
 import { FinancasStore } from '../../core/financas.store';
 import { Compra } from '../../core/modelos';
@@ -44,12 +44,19 @@ export class Painel {
   protected readonly proximos = computed(() => (this.verTudo() ? this.visiveis() : this.visiveis().slice(0, 5)));
 
   protected readonly atalhos = [
+    { rota: '/contas', icone: 'house', nome: 'Contas do mês', texto: 'Aluguel, luz e boletos' },
     { rota: '/viagem', icone: 'plane', nome: 'Viagem', texto: 'Quanto cabe por dia' },
     { rota: '/orcamento', icone: 'target', nome: 'Orçamento', texto: 'Teto por categoria' },
     { rota: '/quem-me-deve', icone: 'users', nome: 'Quem me deve', texto: 'Compras para outras pessoas' },
     { rota: '/ajustes', icone: 'bell', nome: 'Lembretes', texto: 'Vencimentos no calendário' },
   ];
   protected readonly vencimentos = computed(() => vencimentosPerto(this.store.dados(), this.store.hoje()));
+  /** Contas em aberto que venceram ou vencem em até 5 dias. */
+  protected readonly contasPerto = computed(() => {
+    const hoje = this.store.hoje();
+    const lista = this.store.dados().contas.filter((c) => !c.paga && c.dia && diasAte(hoje, diaDaConta(c)) <= 5);
+    return lista.length ? { quantas: lista.length, total: centavos(lista.reduce((s, c) => s + c.valor, 0)), vencidas: lista.filter((c) => diaDaConta(c) < hoje).length } : null;
+  });
   /** Categorias que já usaram 80% do teto. */
   protected readonly apertados = computed(() => usoDosOrcamentos(this.store.dados(), this.mesCategorias()).filter((o) => o.percentual >= 80));
 

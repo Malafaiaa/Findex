@@ -6,18 +6,20 @@ import { Importacao, lerImportacao } from '../core/importar';
 import { pareceOfx, textoDoArquivo } from '../core/ofx';
 import { PdfComSenha, parecePdf, textoDoPdf } from '../core/pdf';
 import { MesPipe } from './mes.pipe';
+import { lerCsv, lerXlsx, pareceXls, pareceXlsx } from '../core/xlsx';
 import { RevisarOfx } from './revisar-ofx';
+import { RevisarPlanilha } from './revisar-planilha';
 
 /** Botão que lê um arquivo (fatura .ofx do banco ou .json de compras) e mostra o que vai mudar antes de salvar. */
 @Component({
   selector: 'app-importar-compras',
-  imports: [CurrencyPipe, DatePipe, LucideDynamicIcon, MesPipe, RevisarOfx],
+  imports: [CurrencyPipe, DatePipe, LucideDynamicIcon, MesPipe, RevisarOfx, RevisarPlanilha],
   template: `
     <button type="button" class="botao leve" (click)="abrir()"><svg lucideIcon="upload" aria-hidden="true"></svg> Importar</button>
     <input #arquivo type="file" hidden (change)="ler($event)" />
     <dialog #janela aria-labelledby="titulo-importar">
       <div class="topo">
-        <h2 id="titulo-importar">Importar compras</h2>
+        <h2 id="titulo-importar">Importar</h2>
         <button type="button" class="icone" aria-label="Fechar" (click)="janela.close()"><svg lucideIcon="x" aria-hidden="true"></svg></button>
       </div>
       <div class="corpo">
@@ -30,7 +32,7 @@ import { RevisarOfx } from './revisar-ofx';
         } @else if (!dados()) {
           <div class="escolher">
             <button type="button" class="botao leve" [disabled]="lendo()" (click)="arquivo.click()"><svg lucideIcon="upload" aria-hidden="true"></svg> {{ lendo() ? 'Lendo...' : 'Escolher arquivo' }}</button>
-            <p class="dica">Fatura em OFX ou PDF, ou compras em JSON.</p>
+            <p class="dica">Planilha do Excel ou CSV, fatura em OFX ou PDF, ou compras em JSON. Não tem planilha? <a href="modelo-findex.xlsx" download>Baixe o modelo</a>.</p>
             <label>Ou cole o texto da fatura
               <textarea #texto rows="7" placeholder="28/12 Padaria 12,50&#10;27/12 Loja X 2/6 104,26"></textarea>
             </label>
@@ -64,6 +66,7 @@ import { RevisarOfx } from './revisar-ofx';
       </div>
     </dialog>
     <app-revisar-ofx />
+    <app-revisar-planilha />
   `,
   styles: `
     .corpo { padding: 14px 24px 0; max-height: 60dvh; overflow-y: auto; }
@@ -83,6 +86,7 @@ export class ImportarCompras {
   private readonly store = inject(FinancasStore);
   private readonly janela = viewChild.required<ElementRef<HTMLDialogElement>>('janela');
   private readonly ofx = viewChild.required(RevisarOfx);
+  private readonly planilha = viewChild.required(RevisarPlanilha);
   /** PDF esperando a senha. */
   protected readonly pdf = signal<ArrayBuffer | null>(null);
   protected readonly lendo = signal(false);
@@ -102,7 +106,17 @@ export class ImportarCompras {
       this.pdf.set(bytes);
       return this.lerPdf('');
     }
-    this.colar(textoDoArquivo(bytes));
+    const csv = /\.(csv|tsv)$/i.test(arquivo.name);
+    if (!csv && !pareceXlsx(bytes) && !pareceXls(bytes)) return this.colar(textoDoArquivo(bytes));
+    this.erro.set('');
+    this.dados.set(null);
+    try {
+      if (pareceXls(bytes)) throw new Error('Esse é o formato antigo do Excel. Abra e salve como .xlsx.');
+      this.planilha().abrir(csv ? lerCsv(textoDoArquivo(bytes), arquivo.name.replace(/\.\w+$/, '')) : lerXlsx(bytes));
+      this.janela().nativeElement.close();
+    } catch (e) {
+      this.erro.set((e as Error).message);
+    }
   }
 
   protected abrir(): void {

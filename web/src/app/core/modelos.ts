@@ -135,6 +135,20 @@ export interface Recebimento {
   data: Dia;
 }
 
+/** Conta fora do cartão, como aluguel e luz. Uma por mês. */
+export interface Conta {
+  id: string;
+  nome: string;
+  mes: Mes;
+  /** Dia do vencimento. null = não informado. */
+  dia: number | null;
+  valor: number;
+  origem: 'salario' | 'vale' | null;
+  paga: boolean;
+  /** true = já saiu do saldo guardado. Quem cuida é o servidor. */
+  descontada: boolean;
+}
+
 export interface Estado {
   cartoes: Cartao[];
   compras: Compra[];
@@ -147,6 +161,7 @@ export interface Estado {
   viagens: Viagem[];
   orcamentos: Orcamento[];
   recebimentos: Recebimento[];
+  contas: Conta[];
 }
 
 export interface ItemFatura {
@@ -164,6 +179,7 @@ export interface Evento {
   /** Positivo entra, negativo sai. */
   valor: number;
   cartaoId?: string;
+  conta?: boolean;
   saldo: number;
 }
 

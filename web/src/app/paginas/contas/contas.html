@@ -1,0 +1,71 @@
+<div class="titulo-pagina">
+  <div>
+    @if (falta() > 0) { <h1><span class="degrade">{{ falta() | currency }}</span><br />para pagar</h1> }
+    @else if (contas().length) { <h1>Tudo pago<br />em {{ mes() | mes }}</h1> }
+    @else { <h1>Contas do mês</h1> }
+    <p class="sub">
+      @if (contas().length) { {{ total() - falta() | currency }} de {{ total() | currency }} já pagos. Compras no cartão ficam em Faturas. }
+      @else { Aluguel, luz, boletos e tudo o que você paga fora do cartão. }
+    </p>
+  </div>
+  <app-importar-compras />
+</div>
+
+<div class="duas">
+  <form class="painel" [formGroup]="form" (ngSubmit)="salvar()">
+    <h2>{{ editando() ? 'Editar conta' : 'Nova conta' }}</h2>
+    <label>Conta
+      <input id="nome-conta" formControlName="nome" autocomplete="off" placeholder="Aluguel, luz, internet..." />
+      @if (form.controls.nome.touched && form.controls.nome.invalid) { <small class="ruim">Escreva o nome da conta.</small> }
+    </label>
+    <div class="campos">
+      <label>Valor
+        <input type="number" inputmode="decimal" step="0.01" min="0.01" placeholder="0,00" formControlName="valor" />
+        @if (form.controls.valor.touched && form.controls.valor.invalid) { <small class="ruim">Informe um valor maior que zero.</small> }
+      </label>
+      <label>Vence dia
+        <input type="number" inputmode="numeric" min="1" max="31" formControlName="dia" />
+        @if (form.controls.dia.invalid) { <small class="ruim">Use um dia de 1 a 31.</small> } @else { <small>Opcional</small> }
+      </label>
+    </div>
+    <label>Paga com
+      <select formControlName="origem"><option value="">Tanto faz</option><option value="salario">Salário</option><option value="vale">Vale</option></select>
+    </label>
+    <div class="acoes">
+      <button class="botao">{{ editando() ? 'Salvar alterações' : 'Adicionar conta' }}</button>
+      @if (editando()) { <button type="button" class="botao leve" (click)="limpar()">Cancelar</button> }
+    </div>
+  </form>
+
+  <section class="painel">
+    <div class="cabeca-painel mes">
+      <button type="button" class="icone" aria-label="Mês anterior" (click)="mudarMes(-1)"><svg lucideIcon="chevron-left" aria-hidden="true"></svg></button>
+      <h2 aria-live="polite">{{ mes() | mes }}</h2>
+      <button type="button" class="icone" aria-label="Próximo mês" (click)="mudarMes(1)"><svg lucideIcon="chevron-right" aria-hidden="true"></svg></button>
+    </div>
+    @for (g of grupos(); track g.nome) {
+      <div class="grupo"><h3>{{ g.nome }}</h3><span class="dica">{{ g.falta ? 'Falta ' + (g.falta | currency) + ' de ' + (g.total | currency) : 'Tudo pago, ' + (g.total | currency) }}</span></div>
+      <ul class="lista">
+        @for (c of g.lista; track c.id) {
+          <li [class.paga]="c.paga">
+            <label class="marcar cresce">
+              <input type="checkbox" [checked]="c.paga" [attr.aria-label]="c.nome + ', paga'" (change)="store.marcarConta(c, !c.paga)" />
+              <span>{{ c.nome }}@if (c.dia || c.paga) { <small [class.ruim]="vencida(c)">{{ c.paga ? 'paga' : (vencida(c) ? 'venceu dia ' : 'vence dia ') + c.dia }}</small> }</span>
+            </label>
+            <span class="valor">{{ c.valor | currency }}</span>
+            <span class="botoes">
+              <button type="button" class="icone" [attr.aria-label]="'Editar ' + c.nome" (click)="editar(c)"><svg lucideIcon="pencil" aria-hidden="true"></svg></button>
+              <button type="button" class="icone" [attr.aria-label]="'Excluir ' + c.nome" (click)="excluir(c)"><svg lucideIcon="trash" aria-hidden="true"></svg></button>
+            </span>
+          </li>
+        }
+      </ul>
+    } @empty {
+      <p class="vazio">Nenhuma conta em {{ mes() | mes }}.</p>
+    }
+    @if (paraCopiar().length) {
+      <div class="copiar"><button type="button" class="botao leve" (click)="copiar()"><svg lucideIcon="repeat" aria-hidden="true"></svg> {{ paraCopiar().length === 1 ? 'Copiar 1 conta' : 'Copiar ' + paraCopiar().length + ' contas' }} de {{ mesAnterior() }}</button></div>
+    }
+  </section>
+</div>
+<p class="dica nota">Ao marcar como paga, o valor sai do saldo da conta. Se o saldo que você informou já estava sem ela, corrija em Ajustes.</p>

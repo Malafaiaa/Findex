@@ -36,7 +36,7 @@ function lerData(linha: string, hoje: Dia): { dia: Dia; resto: string } | null {
 }
 
 /** Id que depende só da cobrança: colar o mesmo texto de novo não duplica. */
-function idDe(texto: string): string {
+export function idDe(texto: string): string {
   let [a, b] = [0x811c9dc5, 0x1000193];
   for (const c of texto) {
     a = Math.imul(a ^ c.codePointAt(0)!, 0x01000193) >>> 0;

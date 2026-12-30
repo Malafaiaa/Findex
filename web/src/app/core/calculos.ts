@@ -1,5 +1,5 @@
-import { adiantarFimDeSemana, diaNoMes, diasAte, mesDe, mesesEntre, somarMeses, ultimoDia } from './datas';
-import { Assinatura, Cartao, Compra, Dia, Estado, Evento, ItemFatura, Mes, Renda } from './modelos';
+import { adiantarFimDeSemana, diaNoMes, diasAte, paraData, paraDia, mesDe, mesesEntre, somarMeses, ultimoDia } from './datas';
+import { Assinatura, Cartao, Compra, Conta, Dia, Estado, Evento, ItemFatura, Mes, Renda } from './modelos';
 
 /** Evita sobras como 0.30000000000000004. */
 export const centavos = (n: number) => Math.round(n * 100) / 100;
@@ -129,6 +129,9 @@ export function rendaTotal(e: Estado, mes: Mes): number {
 }
 
 /** Tudo o que entra e sai da conta depois da data do saldo, com o saldo de cada momento. */
+/** Dia em que a conta deve ser paga. Sem o dia, vale o começo do mês. */
+export const diaDaConta = (c: Conta): Dia => diaNoMes(c.mes, c.dia ?? 1);
+
 export function projetar(e: Estado, meses = 12): Evento[] {
   const { ajustes } = e;
   const inicio = mesDe(ajustes.dataSaldo);
@@ -154,6 +157,13 @@ export function projetar(e: Estado, meses = 12): Evento[] {
     }
   }
 
+  // Conta em aberto que já venceu ainda precisa ser paga: entra no primeiro dia da previsão.
+  const amanha = paraDia(new Date(paraData(ajustes.dataSaldo).getTime() + 36 * 3_600_000));
+  const ultimo = diaNoMes(somarMeses(inicio, meses), 31);
+  for (const c of e.contas) {
+    const dia = diaDaConta(c);
+    if (!c.paga && dia <= ultimo) lista.push({ data: dia > ajustes.dataSaldo ? dia : amanha, descricao: c.nome, valor: -c.valor, conta: true });
+  }
   for (const r of e.recebimentos) lista.push({ data: r.data, descricao: `${r.pessoa} pagou`, valor: r.valor });
 
   let saldo = ajustes.saldo;

@@ -25,6 +25,17 @@
   </a>
 }
 
+@if (contasPerto(); as c) {
+  <a class="painel viagem" routerLink="/contas">
+    <span class="selo"><svg lucideIcon="house" aria-hidden="true"></svg></span>
+    <span class="cresce">
+      <strong>{{ c.quantas === 1 ? '1 conta para pagar' : c.quantas + ' contas para pagar' }}</strong>
+      <small [class.ruim]="c.vencidas">{{ c.total | currency }}{{ c.vencidas ? ', ' + c.vencidas + (c.vencidas === 1 ? ' vencida' : ' vencidas') : ' em até 5 dias' }}</small>
+    </span>
+    <svg lucideIcon="chevron-right" aria-hidden="true"></svg>
+  </a>
+}
+
 @if (viagem(); as v) {
   <a class="painel viagem" routerLink="/viagem">
     <span class="selo"><svg lucideIcon="plane" aria-hidden="true"></svg></span>
@@ -109,7 +120,7 @@
     <ul class="lista">
       @for (e of proximos(); track $index) {
         <li>
-          <span class="selo" [style.--c]="cor(e.cartaoId)"><svg [lucideIcon]="e.cartaoId ? 'credit-card' : 'arrow-down-left'" aria-hidden="true"></svg></span>
+          <span class="selo" [style.--c]="e.conta ? 'var(--acento)' : cor(e.cartaoId)"><svg [lucideIcon]="e.cartaoId ? 'credit-card' : e.conta ? 'house' : 'arrow-down-left'" aria-hidden="true"></svg></span>
           <div class="cresce"><strong>{{ e.descricao }}</strong><div class="dica">{{ e.data | date: 'dd/MM/yyyy' }}</div></div>
           <span class="valor">
             <span [class.bom]="e.valor > 0">{{ e.valor > 0 ? '+' : '−' }} {{ (e.valor < 0 ? -e.valor : e.valor) | currency }}</span><br />
